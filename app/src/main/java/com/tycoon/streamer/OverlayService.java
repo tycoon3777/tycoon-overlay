@@ -19,7 +19,7 @@ public class OverlayService extends Service{
    StringBuilder b=new StringBuilder();String l;while((l=r.readLine())!=null)b.append(l).append('\n');
    p.waitFor();return b.toString();}catch(Exception e){return "";}}
 
- boolean gameOn(){
+ boolean procCheck(){
   try{File[] ps=new File("/proc").listFiles();if(ps==null)return false;
    for(File d:ps){String n=d.getName();if(n.isEmpty()||!Character.isDigit(n.charAt(0)))continue;
     try{BufferedReader r=new BufferedReader(new FileReader("/proc/"+n+"/cmdline"));
@@ -27,6 +27,26 @@ public class OverlayService extends Service{
      if(l!=null&&l.contains("com.dts.freefire"))return true;}catch(Exception e){}}}
   catch(Exception e){}
   return false;}
+
+ boolean gameOn(){
+  boolean seen=false;String last=null;
+  try{
+   long now=System.currentTimeMillis();
+   android.app.usage.UsageStatsManager u=
+    (android.app.usage.UsageStatsManager)getSystemService(USAGE_STATS_SERVICE);
+   if(u!=null){
+    android.app.usage.UsageEvents ev=u.queryEvents(now-8000,now);
+    android.app.usage.UsageEvents.Event e=new android.app.usage.UsageEvents.Event();
+    while(ev.hasNextEvent()){ev.getNextEvent(e);
+     if(e.getEventType()==android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED
+      ||e.getEventType()==android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND){
+      seen=true;last=e.getPackageName();}}
+   }
+  }catch(Exception ex){}
+  if(seen&&last!=null)return last.contains("com.dts.freefire");
+  if(seen&&last==null)return false;
+  if(procCheck())return true;
+  return true;}
 
  void watch(){
   new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){
