@@ -9,7 +9,7 @@ public class OverlayService extends Service{
   wm=(WindowManager)getSystemService(WINDOW_SERVICE);startForeground(1,nf());watch();}
  Notification nf(){
   NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
-  nm.createNotificationChannel(new NotificationChannel("t","TycoOn",NotificationManager.IMPORTANCE_LOW));
+  nm.createNotificationChannel(new NotificationChannel("t","TycoOn",NotificationManager.IMPORTANCE_MIN));
   return new Notification.Builder(this,"t").setContentTitle("TycoOn Streamer")
    .setContentText("waiting for game").setSmallIcon(android.R.drawable.ic_menu_view).build();}
 
