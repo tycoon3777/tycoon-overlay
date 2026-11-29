@@ -6,7 +6,7 @@ public class OverlayService extends Service{
  WindowManager.LayoutParams blp,mlp;int sy,sr;boolean moved,suppressed,wasOn;
  String WEB;
  public void onCreate(){super.onCreate();WEB=getFilesDir()+"/web";
-  wm=(WindowManager)getSystemService(WINDOW_SERVICE);startForeground(1,nf());watch();}
+  wm=(WindowManager)getSystemService(WINDOW_SERVICE);startForeground(1,nf());mkbar();addSafe(0);watch();}
  Notification nf(){
   NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
   nm.createNotificationChannel(new NotificationChannel("t","TycoOn",NotificationManager.IMPORTANCE_MIN));
@@ -44,7 +44,6 @@ public class OverlayService extends Service{
    }
   }catch(Exception ex){}
   if(seen&&last!=null)return last.contains("com.dts.freefire");
-  if(seen&&last==null)return false;
   if(procCheck())return true;
   return true;}
 
