@@ -1,6 +1,6 @@
 package com.tycoon.streamer;
 import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;
-import android.os.*;import android.view.*;import android.webkit.*;import android.widget.*;import java.io.*;
+import android.os.*;import android.util.*;import android.view.*;import android.webkit.*;import android.widget.*;import java.io.*;
 public class OverlayService extends Service{
  WindowManager wm;View bar,menu;WebView web;
  WindowManager.LayoutParams blp,mlp;int sy,sr;boolean moved,suppressed,wasOn;
