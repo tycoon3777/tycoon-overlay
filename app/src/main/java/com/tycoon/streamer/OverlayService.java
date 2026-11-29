@@ -1,45 +1,48 @@
 package com.tycoon.streamer;
 import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;
-import android.os.*;import android.media.*;import android.view.*;import android.webkit.*;import android.widget.*;import java.io.*;
+import android.os.*;import android.view.*;import android.webkit.*;import android.widget.*;import java.io.*;
 public class OverlayService extends Service{
  WindowManager wm;View bar,menu;WebView web;
- WindowManager.LayoutParams blp,mlp;int sy,sr;boolean moved,watched,suppressed,wasOn;
+ WindowManager.LayoutParams blp,mlp;int sy,sr;boolean moved,suppressed,wasOn;
  String WEB;
  public void onCreate(){super.onCreate();WEB=getFilesDir()+"/web";
-  wm=(WindowManager)getSystemService(WINDOW_SERVICE);startForeground(1,nf());watch();volWatch();}
+  wm=(WindowManager)getSystemService(WINDOW_SERVICE);startForeground(1,nf());watch();}
  Notification nf(){
   NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
   nm.createNotificationChannel(new NotificationChannel("t","TycoOn",NotificationManager.IMPORTANCE_LOW));
   return new Notification.Builder(this,"t").setContentTitle("TycoOn Streamer")
    .setContentText("waiting for game").setSmallIcon(android.R.drawable.ic_menu_view).build();}
 
- boolean gameOn(){
-  try{java.lang.Process p=Runtime.getRuntime().exec(new String[]{"sh","-c",
-   "dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -o 'com.dts.freefire[a-z]*'"});
+ String sh(String c){
+  try{java.lang.Process p=Runtime.getRuntime().exec(new String[]{"sh","-c",c});
    BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream()));
-   String l=r.readLine();p.waitFor();
-   return l!=null&&l.contains("com.dts.freefire");
-  }catch(Exception e){return false;}}
+   StringBuilder b=new StringBuilder();String l;while((l=r.readLine())!=null)b.append(l).append('\n');
+   p.waitFor();return b.toString();}catch(Exception e){return "";}}
+
+ boolean gameOn(){
+  String a=sh("dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity'");
+  if(a.contains("com.dts.freefire"))return true;
+  if(a.contains("Activity"))return false;
+  return sh("pidof com.dts.freefiremax; pidof com.dts.freefireth").trim().length()>0;}
 
  void watch(){
-  if(watched)return;watched=true;
   new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){
    new Thread(()->{boolean g=gameOn();
     new Handler(Looper.getMainLooper()).post(()->{
-     if(g){if(!wasOn)suppressed=false;wasOn=true;if(bar.getParent()==null)addSafe(0);}
-     else{wasOn=false;if(menu!=null)close();if(bar.getParent()!=null)try{wm.removeView(bar);}catch(Exception e){}}});}).start();
-   new Handler(Looper.getMainLooper()).postDelayed(this,3000);}});}
+     if(g){if(!wasOn)suppressed=false;wasOn=true;if(bar!=null&&bar.getParent()==null)addSafe(0);}
+     else{wasOn=false;if(menu!=null)close();
+      if(bar!=null&&bar.getParent()!=null)try{wm.removeView(bar);}catch(Exception e){}}});}).start();
+   new Handler(Looper.getMainLooper()).postDelayed(this,2500);}});}
 
  void mkbar(){
   LinearLayout l=new LinearLayout(this);l.setGravity(Gravity.CENTER);
-  GradientDrawable g=new GradientDrawable();g.setCornerRadius(80);g.setColor(0xDD140F11);g.setStroke(3,0xFFFF4A2F);
-  l.setBackground(g);l.setPadding(30,18,30,18);
+  GradientDrawable g=new GradientDrawable();g.setCornerRadius(90);g.setColor(0xE6140F11);g.setStroke(3,0xFFFF4A2F);
+  l.setBackground(g);l.setPadding(32,18,32,18);l.setElevation(12);
   TextView t=new TextView(this);t.setText("T");t.setTextColor(0xFFFF9A3D);t.setTextSize(15);t.setTypeface(null,Typeface.BOLD);
   l.addView(t);
   blp=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
-  blp.gravity=Gravity.BOTTOM|Gravity.START;blp.x=24;blp.y=240;
-  bar=l;
+  blp.gravity=Gravity.BOTTOM|Gravity.START;blp.x=24;blp.y=240;bar=l;
   l.setOnTouchListener((v,e)->{switch(e.getAction()){
    case MotionEvent.ACTION_DOWN:sy=blp.y;sr=(int)e.getRawY();moved=false;return true;
    case MotionEvent.ACTION_MOVE:if(Math.abs((int)e.getRawY()-sr)>14)moved=true;
@@ -58,16 +61,16 @@ public class OverlayService extends Service{
   web.loadUrl("file://"+f.getAbsolutePath());}
  void open(){
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
-  GradientDrawable g=new GradientDrawable();g.setCornerRadius(38);g.setColor(0xF00B0809);g.setStroke(2,0x55FF4A2F);
-  root.setBackground(g);root.setClipToOutline(true);
+  GradientDrawable g=new GradientDrawable();g.setCornerRadius(40);g.setColor(0xF00B0809);g.setStroke(2,0x66FF4A2F);
+  root.setBackground(g);root.setClipToOutline(true);root.setElevation(18);
   LinearLayout hd=new LinearLayout(this);hd.setGravity(Gravity.CENTER_VERTICAL);hd.setPadding(30,0,8,0);
   GradientDrawable hg=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-   new int[]{0x22FF4A2F,0x00FF4A2F});hd.setBackground(hg);
+   new int[]{0x33FF4A2F,0x00FF4A2F});hd.setBackground(hg);
   TextView ti=new TextView(this);ti.setText("TycoOn  ·  header tap = close");
-  ti.setTextColor(0x99FFB9A4);ti.setTextSize(10);
+  ti.setTextColor(0xB3FFB9A4);ti.setTextSize(10);
   hd.addView(ti,new LinearLayout.LayoutParams(0,-2,1));
   TextView x=new TextView(this);x.setText("\u2715");x.setTextColor(0xFFFF4A2F);x.setTextSize(18);
-  x.setPadding(18,12,28,12);hd.addView(x);
+  x.setPadding(28,12,28,12);hd.addView(x);
   root.addView(hd,new LinearLayout.LayoutParams(-1,(int)(30*getResources().getDisplayMetrics().density)));
   hd.setOnClickListener(v->close());x.setOnClickListener(v->close());
   web=new WebView(this);
@@ -85,16 +88,10 @@ public class OverlayService extends Service{
  class Br{
   @JavascriptInterface public void exit(){
    new Handler(Looper.getMainLooper()).post(()->{suppressed=true;close();});}
-@JavascriptInterface public void save(final String j){
-  new Thread(()->{try{FileOutputStream o=new FileOutputStream(new File(WEB,"config.json"));
-   o.write(j.getBytes());o.close();}catch(Exception e){}}).start();}}
- void volWatch(){
-  final AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);
-  new Handler(Looper.getMainLooper()).postDelayed(new Runnable(){
-   int last=am.getStreamVolume(AudioManager.STREAM_MUSIC);
-   public void run(){
-    int v=am.getStreamVolume(AudioManager.STREAM_MUSIC);
-    if(v!=last){last=v;if(gameOn())toggle();}
-    new Handler(Looper.getMainLooper()).postDelayed(this,180);}},180);}
+  @JavascriptInterface public void close(){
+   new Handler(Looper.getMainLooper()).post(()->{close();});}
+  @JavascriptInterface public void save(final String j){
+   new Thread(()->{try{FileOutputStream o=new FileOutputStream(new File(WEB,"config.json"));
+    o.write(j.getBytes());o.close();}catch(Exception e){}}).start();}}
  public IBinder onBind(Intent i){return null;}
 }
