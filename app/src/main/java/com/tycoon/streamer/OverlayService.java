@@ -15,10 +15,10 @@ public class OverlayService extends Service{
 
  boolean gameOn(){
   try{java.lang.Process p=Runtime.getRuntime().exec(new String[]{"sh","-c",
-   "pidof com.dts.freefiremax || pidof com.dts.freefireth || echo 0"});
+   "dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -o 'com.dts.freefire[a-z]*'"});
    BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream()));
    String l=r.readLine();p.waitFor();
-   return l!=null&&!l.trim().equals("0")&&!l.trim().isEmpty();
+   return l!=null&&l.contains("com.dts.freefire");
   }catch(Exception e){return false;}}
 
  void watch(){
@@ -66,13 +66,10 @@ public class OverlayService extends Service{
   TextView ti=new TextView(this);ti.setText("TycoOn  ·  header tap = close");
   ti.setTextColor(0x99FFB9A4);ti.setTextSize(10);
   hd.addView(ti,new LinearLayout.LayoutParams(0,-2,1));
-  TextView ex=new TextView(this);ex.setText("EXIT");ex.setTextColor(0xFFFF9A3D);ex.setTextSize(10);
-  ex.setPadding(18,12,14,12);hd.addView(ex);
   TextView x=new TextView(this);x.setText("\u2715");x.setTextColor(0xFFFF4A2F);x.setTextSize(18);
   x.setPadding(18,12,28,12);hd.addView(x);
   root.addView(hd,new LinearLayout.LayoutParams(-1,(int)(30*getResources().getDisplayMetrics().density)));
   hd.setOnClickListener(v->close());x.setOnClickListener(v->close());
-  ex.setOnClickListener(v->{suppressed=true;close();});
   web=new WebView(this);
   WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
   s.setAllowFileAccess(true);s.setAllowFileAccessFromFileURLs(true);s.setAllowUniversalAccessFromFileURLs(true);
@@ -81,11 +78,14 @@ public class OverlayService extends Service{
   web.addJavascriptInterface(new Br(),"Tycoon");
   root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
   DisplayMetrics dm=getResources().getDisplayMetrics();
-  mlp=new WindowManager.LayoutParams((int)(dm.widthPixels*0.94),(int)(dm.heightPixels*0.66),
+  mlp=new WindowManager.LayoutParams((int)(dm.widthPixels*0.96),(int)(dm.heightPixels*0.72),
    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
   mlp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;mlp.y=40;
   wm.addView(root,mlp);menu=root;loadMenu();}
- class Br{@JavascriptInterface public void save(final String j){
+ class Br{
+  @JavascriptInterface public void exit(){
+   new Handler(Looper.getMainLooper()).post(()->{suppressed=true;close();});}
+@JavascriptInterface public void save(final String j){
   new Thread(()->{try{FileOutputStream o=new FileOutputStream(new File(WEB,"config.json"));
    o.write(j.getBytes());o.close();}catch(Exception e){}}).start();}}
  void volWatch(){
