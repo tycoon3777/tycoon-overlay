@@ -1,12 +1,12 @@
 package com.tycoon.streamer;
 import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;
-import android.os.*;import android.view.*;import android.webkit.*;import android.widget.*;import java.io.*;
+import android.os.*;import android.media.*;import android.view.*;import android.webkit.*;import android.widget.*;import java.io.*;
 public class OverlayService extends Service{
  WindowManager wm;View bar,menu;WebView web;
- WindowManager.LayoutParams blp,mlp;int sy,sr;boolean moved,watched;
+ WindowManager.LayoutParams blp,mlp;int sy,sr;boolean moved,watched,suppressed,wasOn;
  String WEB;
  public void onCreate(){super.onCreate();WEB=getFilesDir()+"/web";
-  wm=(WindowManager)getSystemService(WINDOW_SERVICE);startForeground(1,nf());watch();}
+  wm=(WindowManager)getSystemService(WINDOW_SERVICE);startForeground(1,nf());watch();volWatch();}
  Notification nf(){
   NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
   nm.createNotificationChannel(new NotificationChannel("t","TycoOn",NotificationManager.IMPORTANCE_LOW));
@@ -26,8 +26,8 @@ public class OverlayService extends Service{
   new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){
    new Thread(()->{boolean g=gameOn();
     new Handler(Looper.getMainLooper()).post(()->{
-     if(g){if(bar.getParent()==null)addSafe(0);}
-     else{if(menu!=null)close();if(bar.getParent()!=null)try{wm.removeView(bar);}catch(Exception e){}}});}).start();
+     if(g){if(!wasOn)suppressed=false;wasOn=true;if(bar.getParent()==null)addSafe(0);}
+     else{wasOn=false;if(menu!=null)close();if(bar.getParent()!=null)try{wm.removeView(bar);}catch(Exception e){}}});}).start();
    new Handler(Looper.getMainLooper()).postDelayed(this,3000);}});}
 
  void mkbar(){
@@ -44,10 +44,10 @@ public class OverlayService extends Service{
    case MotionEvent.ACTION_DOWN:sy=blp.y;sr=(int)e.getRawY();moved=false;return true;
    case MotionEvent.ACTION_MOVE:if(Math.abs((int)e.getRawY()-sr)>14)moved=true;
     blp.y=sy+(sr-(int)e.getRawY());wm.updateViewLayout(bar,blp);return true;
-   case MotionEvent.ACTION_UP:if(!moved)toggle();return true;}return false;});}
+   case MotionEvent.ACTION_UP:if(!moved){if(suppressed)suppressed=false;toggle();}return true;}return false;});}
  void addSafe(final int n){try{if(bar==null)mkbar();if(bar.getParent()==null)wm.addView(bar,blp);}
   catch(Exception e){if(n<12)new Handler(Looper.getMainLooper()).postDelayed(()->addSafe(n+1),1500);}}
- void toggle(){if(menu!=null)close();else open();}
+ void toggle(){if(menu!=null)close();else{if(!suppressed)open();else suppressed=false;}}
  void close(){try{if(menu!=null)wm.removeView(menu);}catch(Exception e){}menu=null;web=null;}
  void loadMenu(){
   File f=new File(WEB,"menu.html");
@@ -66,10 +66,13 @@ public class OverlayService extends Service{
   TextView ti=new TextView(this);ti.setText("TycoOn  ·  header tap = close");
   ti.setTextColor(0x99FFB9A4);ti.setTextSize(10);
   hd.addView(ti,new LinearLayout.LayoutParams(0,-2,1));
+  TextView ex=new TextView(this);ex.setText("EXIT");ex.setTextColor(0xFFFF9A3D);ex.setTextSize(10);
+  ex.setPadding(18,12,14,12);hd.addView(ex);
   TextView x=new TextView(this);x.setText("\u2715");x.setTextColor(0xFFFF4A2F);x.setTextSize(18);
-  x.setPadding(28,12,28,12);hd.addView(x);
+  x.setPadding(18,12,28,12);hd.addView(x);
   root.addView(hd,new LinearLayout.LayoutParams(-1,(int)(30*getResources().getDisplayMetrics().density)));
   hd.setOnClickListener(v->close());x.setOnClickListener(v->close());
+  ex.setOnClickListener(v->{suppressed=true;close();});
   web=new WebView(this);
   WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
   s.setAllowFileAccess(true);s.setAllowFileAccessFromFileURLs(true);s.setAllowUniversalAccessFromFileURLs(true);
@@ -85,5 +88,13 @@ public class OverlayService extends Service{
  class Br{@JavascriptInterface public void save(final String j){
   new Thread(()->{try{FileOutputStream o=new FileOutputStream(new File(WEB,"config.json"));
    o.write(j.getBytes());o.close();}catch(Exception e){}}).start();}}
+ void volWatch(){
+  final AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);
+  new Handler(Looper.getMainLooper()).postDelayed(new Runnable(){
+   int last=am.getStreamVolume(AudioManager.STREAM_MUSIC);
+   public void run(){
+    int v=am.getStreamVolume(AudioManager.STREAM_MUSIC);
+    if(v!=last){last=v;if(gameOn())toggle();}
+    new Handler(Looper.getMainLooper()).postDelayed(this,180);}},180);}
  public IBinder onBind(Intent i){return null;}
 }
