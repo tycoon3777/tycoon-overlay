@@ -1,4 +1,4 @@
-package ai.tycoon.streamer;
+package com.tycoon.streamer;
 import android.app.Activity;import android.content.Intent;import android.net.Uri;
 import android.os.Bundle;import android.provider.Settings;
 public class MainActivity extends Activity{

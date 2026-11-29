@@ -1,4 +1,4 @@
-package ai.tycoon.streamer;
+package com.tycoon.streamer;
 import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;
 import android.view.*;import android.webkit.*;import android.widget.*;import java.io.*;
 public class OverlayService extends Service{
