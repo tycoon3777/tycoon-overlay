@@ -31,14 +31,14 @@ public class OverlayService extends Service{
   catch(Exception e){if(n<12)new Handler(Looper.getMainLooper()).postDelayed(()->addSafe(n+1),1500);}}
  void toggle(){if(menu!=null)close();else open();}
  void close(){try{if(menu!=null)wm.removeView(menu);}catch(Exception e){}menu=null;web=null;}
+ static final String WEB="/data/local/tmp/tycoon_web";
  void ensureWeb(){
-  new Thread(()->{try{Runtime.getRuntime().exec(new String[]{"su","-c",
-   "rm -rf "+getFilesDir()+"/web; mkdir -p "+getFilesDir()+"/web; cp -rf /data/adb/modules/tycoon_streamer/webroot/. "+getFilesDir()+"/web/; chmod -R 777 "+getFilesDir()}).waitFor();}catch(Exception e){}
+  new Handler(Looper.getMainLooper()).postDelayed(()->{if(web!=null)loadMenu();},150);}
    new Handler(Looper.getMainLooper()).post(()->{if(web!=null)loadMenu();});}).start();}
  void loadMenu(){
-  File f=new File(getFilesDir(),"web/menu.html");
+  File f=new File(WEB,"menu.html");
   if(!f.exists()){
-   web.loadDataWithBaseURL("file://"+getFilesDir()+"/web/",
+   web.loadDataWithBaseURL("file://"+WEB+"/",
     "<body style='margin:0;background:#0b0809;color:#ff9a3d;font:13px monospace;padding:18px'>menu.html copy fail<br>/data/adb/modules/tycoon_streamer/webroot/menu.html check karo</body>",
     "text/html","utf-8",null);return;}
   web.loadUrl("file://"+f.getAbsolutePath());}
@@ -75,7 +75,7 @@ public class OverlayService extends Service{
   ensureWeb();}
  class Br{@JavascriptInterface public void save(final String j){
   new Thread(()->{try{java.lang.Process p=Runtime.getRuntime().exec(new String[]{"su","-c",
-   "mkdir -p /data/adb/tycoon; cat > /data/adb/tycoon/config.json"});
+   "cat > "+WEB+"/config.json"});
    OutputStream o=p.getOutputStream();o.write(j.getBytes());o.close();p.waitFor();}catch(Exception e){}}).start();}}
  public IBinder onBind(Intent i){return null;}
 }
