@@ -71,7 +71,8 @@ public class OverlayService extends Service{
     blp.y=sy+(sr-(int)e.getRawY());wm.updateViewLayout(bar,blp);return true;
    case MotionEvent.ACTION_UP:if(!moved){if(suppressed)suppressed=false;toggle();}return true;}return false;});}
  void addSafe(final int n){try{if(bar==null)mkbar();if(bar.getParent()==null)wm.addView(bar,blp);}
-  catch(Exception e){if(n<12)new Handler(Looper.getMainLooper()).postDelayed(()->addSafe(n+1),1500);}}
+  catch(Exception e){if(n==0){try{Runtime.getRuntime().exec(new String[]{"am","start","-n","com.tycoon.streamer/.MainActivity"});}catch(Exception x){}}
+  if(n<12)new Handler(Looper.getMainLooper()).postDelayed(()->addSafe(n+1),1500);}}
  void toggle(){if(menu!=null)close();else{if(!suppressed)open();else suppressed=false;}}
  void close(){try{if(menu!=null)wm.removeView(menu);}catch(Exception e){}menu=null;web=null;}
  void loadMenu(){
