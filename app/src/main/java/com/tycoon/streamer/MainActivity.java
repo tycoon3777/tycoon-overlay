@@ -5,8 +5,9 @@ public class MainActivity extends Activity{
  protected void onCreate(Bundle b){super.onCreate(b);go();}
  protected void onResume(){super.onResume();go();}
  void go(){
+  startForegroundService(new Intent(this,OverlayService.class));
   if(!Settings.canDrawOverlays(this)){
    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
    return;}
-  startForegroundService(new Intent(this,OverlayService.class));finish();}
+  finish();}
 }
