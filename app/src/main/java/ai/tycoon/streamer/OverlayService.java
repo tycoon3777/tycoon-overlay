@@ -1,5 +1,5 @@
 package ai.tycoon.streamer;
-import android.app.*;import android.content.*;import android.graphics.*;import android.os.*;
+import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;
 import android.view.*;import android.webkit.*;import android.widget.*;import java.io.*;
 public class OverlayService extends Service{
  WindowManager wm;View bar,menu,handle;WebView web;
@@ -54,7 +54,7 @@ public class OverlayService extends Service{
   mlp.gravity=Gravity.BOTTOM;
   wm.addView(f,mlp);menu=f;}
  class Br{@JavascriptInterface public void save(final String j){
-  new Thread(()->{try{Process p=Runtime.getRuntime().exec(new String[]{"su","-c",
+  new Thread(()->{try{java.lang.Process p=Runtime.getRuntime().exec(new String[]{"su","-c",
    "mkdir -p /data/adb/tycoon; cat > /data/adb/tycoon/config.json"});
    OutputStream o=p.getOutputStream();o.write(j.getBytes());o.close();p.waitFor();}catch(Exception e){}}).start();}}
  public IBinder onBind(Intent i){return null;}
