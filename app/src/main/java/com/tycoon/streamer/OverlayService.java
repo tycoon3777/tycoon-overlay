@@ -20,10 +20,13 @@ public class OverlayService extends Service{
    p.waitFor();return b.toString();}catch(Exception e){return "";}}
 
  boolean gameOn(){
-  String a=sh("dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity'");
-  if(a.contains("com.dts.freefire"))return true;
-  if(a.contains("Activity"))return false;
-  return sh("pidof com.dts.freefiremax; pidof com.dts.freefireth").trim().length()>0;}
+  try{File[] ps=new File("/proc").listFiles();if(ps==null)return false;
+   for(File d:ps){String n=d.getName();if(n.isEmpty()||!Character.isDigit(n.charAt(0)))continue;
+    try{BufferedReader r=new BufferedReader(new FileReader("/proc/"+n+"/cmdline"));
+     String l=r.readLine();r.close();
+     if(l!=null&&l.contains("com.dts.freefire"))return true;}catch(Exception e){}}}
+  catch(Exception e){}
+  return false;}
 
  void watch(){
   new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){
@@ -69,10 +72,13 @@ public class OverlayService extends Service{
   TextView ti=new TextView(this);ti.setText("TycoOn  ·  header tap = close");
   ti.setTextColor(0xB3FFB9A4);ti.setTextSize(10);
   hd.addView(ti,new LinearLayout.LayoutParams(0,-2,1));
+  TextView ex=new TextView(this);ex.setText("EXIT");ex.setTextColor(0xFFFF9A3D);ex.setTextSize(10);
+  ex.setPadding(16,12,8,12);hd.addView(ex);
   TextView x=new TextView(this);x.setText("\u2715");x.setTextColor(0xFFFF4A2F);x.setTextSize(18);
   x.setPadding(28,12,28,12);hd.addView(x);
   root.addView(hd,new LinearLayout.LayoutParams(-1,(int)(30*getResources().getDisplayMetrics().density)));
   hd.setOnClickListener(v->close());x.setOnClickListener(v->close());
+  ex.setOnClickListener(v->{suppressed=true;close();});
   web=new WebView(this);
   WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
   s.setAllowFileAccess(true);s.setAllowFileAccessFromFileURLs(true);s.setAllowUniversalAccessFromFileURLs(true);
