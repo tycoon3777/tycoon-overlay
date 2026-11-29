@@ -1,0 +1,7 @@
+plugins{id 'com.android.application'}
+android{
+ namespace 'ai.tycoon.streamer'
+ compileSdk 34
+ defaultConfig{applicationId 'ai.tycoon.streamer';minSdk 26;targetSdk 34;versionCode 1;versionName '1.0'}
+ buildTypes{debug{minifyEnabled false}}
+}
