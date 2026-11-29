@@ -28,7 +28,8 @@ public class OverlayService extends Service{
    case MotionEvent.ACTION_MOVE:if(Math.abs((int)e.getRawY()-sr)>14)moved=true;
     blp.y=sy+(sr-(int)e.getRawY());wm.updateViewLayout(bar,blp);return true;
    case MotionEvent.ACTION_UP:if(!moved)toggle();return true;}return false;});
-  wm.addView(bar,blp);}
+  addSafe(0);}
+ void addSafe(final int n){try{if(bar.getParent()==null)wm.addView(bar,blp);}catch(Exception e){if(n<12)new Handler(Looper.getMainLooper()).postDelayed(()->addSafe(n+1),1500);}}
  void toggle(){if(menu!=null)close();else open();}
  void close(){try{if(menu!=null)wm.removeView(menu);}catch(Exception e){}menu=null;web=null;}
  void open(){
