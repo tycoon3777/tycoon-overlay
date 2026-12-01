@@ -142,6 +142,9 @@ static int Inject(const char *sopath) {
         if (w > 0 && h > 0) {
             FILE *g = fopen("/data/adb/modules/tycoon_streamer/geom.txt", "w");
             if (g) { fprintf(g, "%dx%d", w, h); fclose(g); chmod("/data/adb/modules/tycoon_streamer/geom.txt", 0644); }
+            char cmd[96];
+            snprintf(cmd, sizeof(cmd), "setprop tyc.geom %dx%d", w, h);
+            system(cmd);
             printf("geom %dx%d\n", w, h);
         }
     }

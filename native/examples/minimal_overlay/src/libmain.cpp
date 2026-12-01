@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <sys/system_properties.h>
 #include <android/log.h>
 #include "draw.h"
 #include "GraphicsManager.h"
@@ -17,8 +18,9 @@ static void *Run(void *) {
     __android_log_print(ANDROID_LOG_INFO, "TYC", "graphics=%p", (void*)graphics.get());
     displayInfo = android::ANativeWindowCreator::GetDisplayInfo();
     if (displayInfo.width <= 0 || displayInfo.height <= 0) {
-        FILE *g = fopen("/data/adb/modules/tycoon_streamer/geom.txt", "r");
-        if (g) { if (fscanf(g, "%dx%d", &displayInfo.width, &displayInfo.height) != 2) { displayInfo.width = 0; displayInfo.height = 0; } fclose(g); }
+        char gp[PROP_VALUE_MAX] = {0};
+        if (__system_property_get("tyc.geom", gp) > 0)
+            sscanf(gp, "%dx%d", &displayInfo.width, &displayInfo.height);
     }
     if (displayInfo.width <= 0 || displayInfo.height <= 0) {
         FILE *p = popen("wm size 2>/dev/null", "r");
@@ -31,6 +33,7 @@ static void *Run(void *) {
             pclose(p);
         }
     }
+    if (displayInfo.width <= 0 || displayInfo.height <= 0) { displayInfo.width = 1080; displayInfo.height = 2400; }
     __android_log_print(ANDROID_LOG_INFO, "TYC", "display %dx%d", displayInfo.width, displayInfo.height);
     if (displayInfo.width <= 0 || displayInfo.height <= 0) return nullptr;
     abs_ScreenX = displayInfo.width;
