@@ -438,7 +438,7 @@ void Layout_tick_UI(bool *running) {
     const auto now = Clock::now();
     if (last_fg == Clock::time_point{} || now - last_fg > std::chrono::milliseconds(1500)) {
         last_fg = now;
-        bool fg = GameFocused() || std::getenv("TYC_ALWAYS");
+        bool fg = GameFocused() || std::getenv("TYC_ALWAYS") || access("/data/local/tmp/tyc_always", 0) == 0;
         if (fg != g_visible) {
             g_visible = fg;
             if (fg) CenterWindow();

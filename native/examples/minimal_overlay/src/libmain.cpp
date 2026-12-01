@@ -22,7 +22,8 @@ static void *Run(void *) {
     native_window_screen_y = ph;
     window = android::ANativeWindowCreator::Create("TycoOn Overlay", pw, ph, true);
     if (!window) { __android_log_print(ANDROID_LOG_INFO, "TYC", "no window"); return nullptr; }
-    if (!graphics->Init_Render(window, pw, ph)) return nullptr;
+    if (!graphics->Init_Render(window, pw, ph)) { __android_log_print(ANDROID_LOG_INFO, "TYC", "render init fail"); return nullptr; }
+    __android_log_print(ANDROID_LOG_INFO, "TYC", "window ok");
     if (!Touch::Init({(float)abs_ScreenX, (float)abs_ScreenY}, true)) return nullptr;
     init_My_drawdata();
 
