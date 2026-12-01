@@ -21,16 +21,9 @@ jobs:
           curl -sLo ndk.zip https://dl.google.com/android/repository/android-ndk-r26d-linux.zip
           unzip -q ndk.zip
           echo "ANDROID_NDK_HOME=$PWD/android-ndk-r26d" >> $GITHUB_ENV
-      - name: template
-        run: |
-          git clone --depth 1 https://github.com/YiJieqwq/Android-Native-Overlay tpl || true
-          ls tpl || true
       - name: build
         run: |
-          cd tpl || exit 1
-          cmake -B build -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 || true
-          cmake --build build -j4 || true
-          find . -type f -perm -u+x | head -20
+          cmake -S native -B native/build -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30
+          cmake --build native/build -j4
       - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: native, path: tpl/build/**}
+        with: {name: native, path: native/build/android_native_overlay}
