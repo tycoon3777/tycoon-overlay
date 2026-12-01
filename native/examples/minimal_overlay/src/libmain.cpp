@@ -12,7 +12,9 @@ static void *Run(void *) {
     graphics = GraphicsManager::getGraphicsInterface(GraphicsManager::OPENGL);
     __android_log_print(ANDROID_LOG_INFO, "TYC", "thread up");
     if (!graphics) { __android_log_print(ANDROID_LOG_INFO, "TYC", "no graphics"); return nullptr; }
+    __android_log_print(ANDROID_LOG_INFO, "TYC", "graphics=%p", (void*)graphics.get());
     displayInfo = android::ANativeWindowCreator::GetDisplayInfo();
+    __android_log_print(ANDROID_LOG_INFO, "TYC", "display %dx%d", displayInfo.width, displayInfo.height);
     if (displayInfo.width <= 0 || displayInfo.height <= 0) return nullptr;
     abs_ScreenX = displayInfo.width;
     abs_ScreenY = displayInfo.height;
@@ -20,11 +22,15 @@ static void *Run(void *) {
     constexpr int pw = 964, ph = 796;
     native_window_screen_x = pw;
     native_window_screen_y = ph;
+    __android_log_print(ANDROID_LOG_INFO, "TYC", "creating window");
     window = android::ANativeWindowCreator::Create("TycoOn Overlay", pw, ph, true);
+    __android_log_print(ANDROID_LOG_INFO, "TYC", "window=%p", (void*)window);
     if (!window) { __android_log_print(ANDROID_LOG_INFO, "TYC", "no window"); return nullptr; }
     if (!graphics->Init_Render(window, pw, ph)) { __android_log_print(ANDROID_LOG_INFO, "TYC", "render init fail"); return nullptr; }
     __android_log_print(ANDROID_LOG_INFO, "TYC", "window ok");
-    if (!Touch::Init({(float)abs_ScreenX, (float)abs_ScreenY}, true)) return nullptr;
+    if (!Touch::Init({(float)abs_ScreenX, (float)abs_ScreenY}, true))
+        __android_log_print(ANDROID_LOG_INFO, "TYC", "touch init fail (continuing)");
+    else __android_log_print(ANDROID_LOG_INFO, "TYC", "touch ok");
     init_My_drawdata();
 
     bool running = true;
