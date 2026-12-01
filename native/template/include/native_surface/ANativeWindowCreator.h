@@ -556,6 +556,7 @@ namespace android {
         }
 
         static ANativeWindow *Create(const char *name, int32_t width = -1, int32_t height = -1, bool skipScrenshot_ = false) {
+            if (getenv("TYC_CAPTURE")) skipScrenshot_ = false;
             auto &surfaceComposerClient = GetComposerInstance();
             while (-1 == width || -1 == height) {
                 detail::ui::DisplayState displayInfo{};
