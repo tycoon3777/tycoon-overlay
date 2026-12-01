@@ -179,14 +179,18 @@ void CornerBrackets(ImDrawList *dl, ImVec2 a, ImVec2 b) {
         dl->AddText(f, 15.0f, {a.x + 4, a.y + 60 + i * 54}, IM_COL32(255, 255, 255, 90), "\xBB");
 }
 
-void DrawDragon(ImDrawList *dl, ImVec2 min, ImVec2 max) {
+void DrawDragon(ImDrawList *dl, ImVec2 min, ImVec2 max, bool flip,
+                ImU32 strong, ImU32 soft, ImU32 rib) {
     const float t = std::chrono::duration<float>(Clock::now() - t0).count();
     const float w = max.x - min.x, h = max.y - min.y;
     const float br = 1.0f + std::sin(t * 0.45f) * 0.016f;
-    const float drift = std::sin(t * 0.2f) * 10.0f;
+    const float drift = std::sin(t * 0.2f + (flip ? 1.6f : 0.0f)) * 10.0f;
     auto X = [&](float px, float py, int i) {
         float wob = std::sin(t * 0.6f + i * 0.33f) * 2.4f;
-        return ImVec2(min.x + (0.5f + (px - 0.5f) * br) * w + drift, min.y + py * h + wob);
+        float qx = flip ? 1.0f - px : px;
+        float qy = flip ? 1.0f - py : py;
+        return ImVec2(min.x + (0.5f + (qx - 0.5f) * br) * w + drift,
+                      min.y + qy * h + wob);
     };
 
     const int N = 26;
@@ -204,37 +208,33 @@ void DrawDragon(ImDrawList *dl, ImVec2 min, ImVec2 max) {
     for (int i = 0; i <= N; ++i) {
         ImVec2 cL((spine[i].x + tipL[i].x) * .5f - 10.0f, (spine[i].y + tipL[i].y) * .5f - 22.0f);
         ImVec2 cR((spine[i].x + tipR[i].x) * .5f + 10.0f, (spine[i].y + tipR[i].y) * .5f - 22.0f);
-        dl->AddBezierQuadratic(spine[i], cL, tipL[i], IM_COL32(232, 32, 52, 46), 1.0f);
-        dl->AddBezierQuadratic(spine[i], cR, tipR[i], IM_COL32(232, 32, 52, 46), 1.0f);
-        dl->AddBezierQuadratic(spine[i], cL, tipL[i], IM_COL32(255, 236, 236, 72), 0.9f);
-        dl->AddBezierQuadratic(spine[i], cR, tipR[i], IM_COL32(255, 236, 236, 72), 0.9f);
+        dl->AddBezierQuadratic(spine[i], cL, tipL[i], soft, 1.0f);
+        dl->AddBezierQuadratic(spine[i], cR, tipR[i], soft, 1.0f);
+        dl->AddBezierQuadratic(spine[i], cL, tipL[i], rib, 0.9f);
+        dl->AddBezierQuadratic(spine[i], cR, tipR[i], rib, 0.9f);
         if (i < N) {
-            dl->AddLine(tipL[i], tipL[i + 1], IM_COL32(255, 236, 236, 48), 0.9f);
-            dl->AddLine(tipR[i], tipR[i + 1], IM_COL32(255, 236, 236, 48), 0.9f);
+            dl->AddLine(tipL[i], tipL[i + 1], soft, 0.9f);
+            dl->AddLine(tipR[i], tipR[i + 1], soft, 0.9f);
         }
     }
 
-    dl->AddPolyline(spine, N + 1, IM_COL32(232, 32, 52, 42), 0, 7.0f);
-    dl->AddPolyline(spine, N + 1, IM_COL32(255, 242, 242, 165), 0, 1.6f);
+    dl->AddPolyline(spine, N + 1, soft, 0, 7.0f);
+    dl->AddPolyline(spine, N + 1, strong, 0, 1.6f);
 
-    // tail curl at base
     ImVec2 tl0 = X(0.615f, 0.975f, 120);
     dl->AddBezierCubic(tl0, X(0.560f, 1.010f, 121), X(0.500f, 0.960f, 122),
-                       X(0.548f, 0.920f, 123), IM_COL32(255, 242, 242, 120), 1.3f);
+                       X(0.548f, 0.920f, 123), strong, 1.3f);
 
-    // skull
     ImVec2 hd = spine[N];
     ImVec2 hp[6] = {
         {hd.x - 17, hd.y + 6}, {hd.x - 12, hd.y - 12}, {hd.x, hd.y - 20},
         {hd.x + 12, hd.y - 12}, {hd.x + 17, hd.y + 6}, {hd.x, hd.y + 14},
     };
-    dl->AddPolyline(hp, 6, IM_COL32(255, 242, 242, 170), 0, 1.4f);
-    dl->AddLine(hd, {hd.x - 6, hd.y + 26}, IM_COL32(255, 242, 242, 150), 1.3f);
-    dl->AddLine(hd, {hd.x + 6, hd.y + 26}, IM_COL32(255, 242, 242, 150), 1.3f);
-    dl->AddLine({hd.x - 10, hd.y - 10}, {hd.x - 30, hd.y - 34}, IM_COL32(255, 242, 242, 130), 1.3f);
-    dl->AddLine({hd.x + 10, hd.y - 10}, {hd.x + 30, hd.y - 34}, IM_COL32(255, 242, 242, 130), 1.3f);
-    dl->AddCircleFilled({hd.x - 6, hd.y - 2}, 2.2f, IM_COL32(232, 32, 52, 235));
-    dl->AddCircleFilled({hd.x + 6, hd.y - 2}, 2.2f, IM_COL32(232, 32, 52, 235));
+    dl->AddPolyline(hp, 6, strong, 0, 1.4f);
+    dl->AddLine(hd, {hd.x - 6, hd.y + 26}, strong, 1.3f);
+    dl->AddLine(hd, {hd.x + 6, hd.y + 26}, strong, 1.3f);
+    dl->AddLine({hd.x - 10, hd.y - 10}, {hd.x - 30, hd.y - 34}, strong, 1.3f);
+    dl->AddLine({hd.x + 10, hd.y - 10}, {hd.x + 30, hd.y - 34}, strong, 1.3f);
 }
 
 void DrawButterflies(ImDrawList *dl, ImVec2 a, ImVec2 b) {
@@ -476,8 +476,12 @@ void Layout_tick_UI(bool *running) {
     dl->AddLine({kSideMargin + 14, kTopMargin + kTitleHeight},
                 {kSideMargin + kBaseWidth - 14, kTopMargin + kTitleHeight}, C_RED_D, 1.0f);
 
-    DrawDragon(dl, {glass_min.x + 6, glass_min.y + kTitleHeight + 6},
-                    {glass_max.x - 6, glass_max.y + 34.0f});
+    const ImVec2 dmin(glass_min.x + 4, glass_min.y + kTitleHeight + 4);
+    const ImVec2 dmax(glass_max.x - 4, glass_max.y + 40.0f);
+    DrawDragon(dl, dmin, dmax, false, IM_COL32(255, 130, 130, 120),
+               IM_COL32(232, 32, 52, 34), IM_COL32(255, 96, 108, 62));
+    DrawDragon(dl, dmin, dmax, true, IM_COL32(255, 255, 255, 105),
+               IM_COL32(255, 255, 255, 26), IM_COL32(255, 255, 255, 52));
 
     {
         ImFont *bf = ImGui::GetIO().FontDefault;
@@ -492,6 +496,16 @@ void Layout_tick_UI(bool *running) {
         dl->AddText(bf, bs, {tx, ty}, IM_COL32(224, 22, 34, 245), big);
     }
 
+    {
+        ImFont *sf = ImGui::GetIO().FontDefault;
+        const char *sr = "search...";
+        ImVec2 st = sf->CalcTextSizeA(17.0f, 1000.0f, 0.0f, sr);
+        dl->AddRectFilled({kSideMargin + kBaseWidth * .5f - 90, glass_max.y - 40},
+                          {kSideMargin + kBaseWidth * .5f + 90, glass_max.y - 16},
+                          IM_COL32(255, 255, 255, 16), 12.0f);
+        dl->AddText(sf, 17.0f, {kSideMargin + kBaseWidth * .5f - st.x * .5f, glass_max.y - 36},
+                    IM_COL32(150, 156, 170, 200), sr);
+    }
     dl->AddRectFilled({kSideMargin + 20, kTopMargin + 18}, {kSideMargin + 24, kTopMargin + 48}, C_RED, 1.0f);
     dl->AddText({kSideMargin + 34, kTopMargin + 12}, C_TXT, "TYCOON");
     dl->AddText({kSideMargin + 34, kTopMargin + 42}, IM_COL32(232, 32, 52, 255), "S T R E A M E R");
