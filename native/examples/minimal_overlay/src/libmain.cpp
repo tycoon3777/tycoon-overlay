@@ -1,6 +1,8 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <android/log.h>
 #include "draw.h"
 #include "GraphicsManager.h"
@@ -14,6 +16,17 @@ static void *Run(void *) {
     if (!graphics) { __android_log_print(ANDROID_LOG_INFO, "TYC", "no graphics"); return nullptr; }
     __android_log_print(ANDROID_LOG_INFO, "TYC", "graphics=%p", (void*)graphics.get());
     displayInfo = android::ANativeWindowCreator::GetDisplayInfo();
+    if (displayInfo.width <= 0 || displayInfo.height <= 0) {
+        FILE *p = popen("wm size 2>/dev/null", "r");
+        if (p) {
+            char b[160];
+            while (fgets(b, sizeof(b), p)) {
+                char *x = strstr(b, "size:");
+                if (x && sscanf(x + 5, "%dx%d", &displayInfo.width, &displayInfo.height) == 2) break;
+            }
+            pclose(p);
+        }
+    }
     __android_log_print(ANDROID_LOG_INFO, "TYC", "display %dx%d", displayInfo.width, displayInfo.height);
     if (displayInfo.width <= 0 || displayInfo.height <= 0) return nullptr;
     abs_ScreenX = displayInfo.width;
