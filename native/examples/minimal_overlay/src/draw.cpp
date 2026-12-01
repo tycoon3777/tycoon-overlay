@@ -39,7 +39,7 @@ const ImU32 C_LINE     = IM_COL32(255, 255, 255, 26);
 const ImU32 C_TXT      = IM_COL32(238, 240, 246, 255);
 const ImU32 C_TXT_DIM  = IM_COL32(126, 132, 146, 255);
 const ImU32 C_OFF      = IM_COL32(40, 44, 54, 255);
-const ImU32 C_ON       = IM_COL32(232, 32, 52, 255);
+const ImU32 C_ON       = IM_COL32(72, 112, 190, 255);
 
 Clock::time_point last_display_query{};
 Clock::time_point t0 = Clock::now();
@@ -59,6 +59,7 @@ ImVec2 drag_surface_start{};
 
 int g_tab = 0;
 const char *kTabNames[] = {"VISUAL", "AIMBOT", "SENSI", "MEMORY", "INFO"};
+const char *kRailLabels[] = {"esp Visuals", "esp Cooling", "esp Aimbot", "esp Settings", "esp Info"};
 
 struct Feat { const char *name; bool on; };
 Feat fVisual[] = {
@@ -253,7 +254,7 @@ void DrawTabRail(ImDrawList *dl, ImVec2 min, ImVec2 max) {
             case 3: d->AddRect({c.x-6,c.y-6},{c.x+6,c.y+6},ic,2,0,1.5f); break;
             default: d->AddCircle(c,6,ic,0,1.5f); d->AddCircleFilled(c,1.4f,ic); break;
         }
-        d->AddText(f, 19.0f, {p.x + 30, p.y + 8}, ic, kTabNames[i]);
+        d->AddText(f, 18.0f, {p.x + 30, p.y + 9}, ic, kRailLabels[i]);
         if (ImGui::IsItemClicked()) g_tab = i;
     }
 }
@@ -269,7 +270,7 @@ void SectionTitle(const char *t) {
 void ColTitle(float x, float y, const char *t) {
     ImDrawList *dl = ImGui::GetWindowDrawList();
     ImFont *f = ImGui::GetIO().FontDefault;
-    dl->AddText(f, 21.0f, {x, y}, IM_COL32(232, 32, 52, 240), t);
+    dl->AddText(f, 20.0f, {x, y}, IM_COL32(232, 32, 52, 240), t);
     dl->AddLine({x, y + 28}, {x + 90, y + 28}, IM_COL32(232, 32, 52, 110), 1.0f);
 }
 
