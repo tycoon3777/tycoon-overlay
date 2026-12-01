@@ -12,6 +12,18 @@ jobs:
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with: {name: apk, path: app/build/outputs/apk/debug/*.apk}
+  kmod:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ksrc
+        run: git clone --depth 1 -b android12-5.10 https://android.googlesource.com/kernel/common ksrc
+      - name: build
+        run: |
+          cd ksrc
+          make ARCH=arm64 LLVM=1 M=$GITHUB_WORKSPACE/drivers modules
+      - uses: actions/upload-artifact@v4
+        with: {name: kmod, path: drivers/tyc_rw.ko}
   native:
     runs-on: ubuntu-latest
     steps:

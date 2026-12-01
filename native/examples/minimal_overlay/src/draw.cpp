@@ -289,7 +289,6 @@ void DrawButterflies(ImDrawList *dl, ImVec2 a, ImVec2 b) {
 void DrawTabRail(ImDrawList *dl, ImVec2 min, ImVec2 max) {
     (void)max;
     const float rh = 56.0f;
-    ImFont *f = ImGui::GetIO().FontDefault;
     for (int i = 0; i < 2; ++i) {
         ImVec2 p(min.x, min.y + i * rh);
         ImGui::SetCursorScreenPos(p);
@@ -491,13 +490,13 @@ void Layout_tick_UI(bool *running) {
     const float sbx0 = gmin.x + 14, sbx1 = gmin.x + 210;
     dl->AddRectFilled({sbx0, gmin.y + 14}, {sbx1, gmax.y - 14}, IM_COL32(10, 15, 17, 190), 12.0f);
     dl->AddRect({sbx0, gmin.y + 14}, {sbx1, gmax.y - 14}, IM_COL32(255, 255, 255, 26), 12.0f, 0, 1.0f);
+    ImFont *f = ImGui::GetIO().FontDefault;
     dl->AddRectFilled({sbx0 + 12, gmin.y + 22}, {sbx0 + 46, gmin.y + 56}, IM_COL32(96, 208, 190, 210), 9.0f);
     dl->AddCircleFilled({sbx0 + 29, gmin.y + 38}, 6.5f, IM_COL32(10, 16, 18, 235));
     dl->AddRectFilled({sbx0 + 23, gmin.y + 46}, {sbx0 + 35, gmin.y + 51}, IM_COL32(10, 16, 18, 235), 3.0f);
     dl->AddText({sbx0 + 56, gmin.y + 26}, C_TXT, "TYCOON");
     dl->AddText(f, 16.0f, {sbx0 + 56, gmin.y + 52}, IM_COL32(150, 160, 166, 255), "v1.0.0");
 
-    ImFont *f = ImGui::GetIO().FontDefault;
     for (int i = 0; i < 2; ++i) {
         ImVec2 p(sbx0 + 8, gmin.y + 100 + i * 44);
         ImGui::SetCursorScreenPos(p);
