@@ -51,7 +51,7 @@ const ImU32 C_ON       = IM_COL32(72, 112, 190, 255);
 Clock::time_point last_display_query{};
 Clock::time_point t0 = Clock::now();
 unsigned int last_sequence = 0;
-bool collapsed = false;
+bool collapsed = true;
 bool dragging = false;
 enum class ResizeMode { None, LeftBottom, RightBottom };
 ResizeMode resize_mode = ResizeMode::None;
@@ -367,9 +367,9 @@ void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
             ImGui::SetCursorScreenPos({min.x + colW + gap, rowTop + 96});
             ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(138, 18, 30, 235));
             if (ImGui::Button("EXIT MENU", {colW, 40})) {
-                FILE *f = fopen("/data/local/tmp/tyc_hidden", "w");
-                if (f) fclose(f);
-                if (g_running_ptr) *g_running_ptr = false;
+                collapsed = true;
+                ApplyLayerGeometry();
+                CenterWindow();
             }
             ImGui::PopStyleColor();
             break;
@@ -395,9 +395,7 @@ void init_My_drawdata() {
         (abs_ScreenY - 32.0f) / kProducerHeight});
     layer_scale = std::max(kMinScale, layer_scale);
     ApplyLayerGeometry();
-    surface_screen_x = (abs_ScreenX - native_window_screen_x) * .5f;
-    surface_screen_y = (abs_ScreenY - native_window_screen_y) * .5f;
-    android::ANativeWindowCreator::SetPosition(window, surface_screen_x, surface_screen_y);
+    CenterWindow();
 }
 
 void screen_config() {
