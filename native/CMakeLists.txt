@@ -36,3 +36,20 @@ target_include_directories(android_native_overlay PRIVATE
  template/include/ImGui/My_font
  template/include/ImGui/backends)
 target_link_libraries(android_native_overlay log android EGL GLESv3 z dl)
+
+set(LIB_SOURCES ${OVERLAY_SOURCES})
+list(REMOVE_ITEM LIB_SOURCES examples/minimal_overlay/src/main.cpp)
+list(APPEND LIB_SOURCES examples/minimal_overlay/src/libmain.cpp)
+add_library(tycoon SHARED ${LIB_SOURCES})
+target_include_directories(tycoon PRIVATE
+ examples/minimal_overlay/include
+ examples/minimal_overlay/include/Android_draw
+ template/include
+ template/include/Android_Graphics
+ template/include/Android_my_imgui
+ template/include/Android_touch
+ template/include/My_Utils/stb_image
+ template/include/ImGui
+ template/include/ImGui/My_font
+ template/include/ImGui/backends)
+target_link_libraries(tycoon log android EGL GLESv3 z dl)

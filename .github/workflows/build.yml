@@ -26,4 +26,8 @@ jobs:
           cmake -S native -B native/build -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30
           cmake --build native/build -j4
       - uses: actions/upload-artifact@v4
-        with: {name: native, path: native/build/android_native_overlay}
+        with:
+          name: native
+          path: |
+            native/build/android_native_overlay
+            native/build/libtycoon.so
