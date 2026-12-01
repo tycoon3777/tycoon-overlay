@@ -136,8 +136,8 @@ void DrawButterflies(ImDrawList *dl, ImVec2 a, ImVec2 b) {
         float flap = 0.35f + 0.65f * std::fabs(std::sin(t * 7.0f + f.ph));
         float s = f.sz;
         ImU32 col = IM_COL32(255, 160, 60, (int)(70 + 60 * flap));
-        dl->AddEllipseFilled({x - s * flap, y}, {s * flap, s}, 0, col, 0, 1.2f);
-        dl->AddEllipseFilled({x + s * flap, y}, {s * flap, s}, 0, col, 0, 1.2f);
+        dl->AddEllipseFilled({x - s * flap, y}, {s * flap, s}, col, 0.0f, 12);
+        dl->AddEllipseFilled({x + s * flap, y}, {s * flap, s}, col, 0.0f, 12);
         dl->AddCircleFilled({x, y}, 1.6f, IM_COL32(255, 210, 150, 120));
     }
 }
