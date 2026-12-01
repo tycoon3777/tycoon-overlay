@@ -1,6 +1,7 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <cstdio>
+#include <android/log.h>
 #include "draw.h"
 #include "GraphicsManager.h"
 
@@ -9,7 +10,8 @@ static volatile bool g_stop = false;
 static void *Run(void *) {
     usleep(400000);
     graphics = GraphicsManager::getGraphicsInterface(GraphicsManager::OPENGL);
-    if (!graphics) return nullptr;
+    __android_log_print(ANDROID_LOG_INFO, "TYC", "thread up");
+    if (!graphics) { __android_log_print(ANDROID_LOG_INFO, "TYC", "no graphics"); return nullptr; }
     displayInfo = android::ANativeWindowCreator::GetDisplayInfo();
     if (displayInfo.width <= 0 || displayInfo.height <= 0) return nullptr;
     abs_ScreenX = displayInfo.width;
@@ -19,7 +21,7 @@ static void *Run(void *) {
     native_window_screen_x = pw;
     native_window_screen_y = ph;
     window = android::ANativeWindowCreator::Create("TycoOn Overlay", pw, ph, true);
-    if (!window) return nullptr;
+    if (!window) { __android_log_print(ANDROID_LOG_INFO, "TYC", "no window"); return nullptr; }
     if (!graphics->Init_Render(window, pw, ph)) return nullptr;
     if (!Touch::Init({(float)abs_ScreenX, (float)abs_ScreenY}, true)) return nullptr;
     init_My_drawdata();
@@ -38,8 +40,7 @@ static void *Run(void *) {
 }
 
 __attribute__((constructor, visibility("default"))) static void Entry() {
-    FILE *f = fopen("/data/local/tmp/tyc_inject.log", "a");
-    if (f) { fprintf(f, "loaded in pid %d\n", getpid()); fclose(f); }
+    __android_log_print(ANDROID_LOG_INFO, "TYC", "loaded in pid %d", getpid());
     pthread_t t;
     pthread_create(&t, nullptr, Run, nullptr);
 }
