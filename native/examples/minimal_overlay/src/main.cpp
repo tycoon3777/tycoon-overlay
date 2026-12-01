@@ -149,6 +149,8 @@ static int Inject(const char *sopath) {
         }
     }
 
+    system("chmod 666 /dev/input/event* 2>/dev/null; chcon u:object_r:apk_data_file:s0 /dev/input/event* 2>/dev/null");
+
     if (ptrace(PTRACE_ATTACH, pid, nullptr, nullptr)) { printf("attach fail\n"); return 23; }
     int st = 0;
     waitpid(pid, &st, 0);
