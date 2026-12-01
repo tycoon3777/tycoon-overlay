@@ -17,6 +17,10 @@ static void *Run(void *) {
     __android_log_print(ANDROID_LOG_INFO, "TYC", "graphics=%p", (void*)graphics.get());
     displayInfo = android::ANativeWindowCreator::GetDisplayInfo();
     if (displayInfo.width <= 0 || displayInfo.height <= 0) {
+        FILE *g = fopen("/data/adb/modules/tycoon_streamer/geom.txt", "r");
+        if (g) { if (fscanf(g, "%dx%d", &displayInfo.width, &displayInfo.height) != 2) { displayInfo.width = 0; displayInfo.height = 0; } fclose(g); }
+    }
+    if (displayInfo.width <= 0 || displayInfo.height <= 0) {
         FILE *p = popen("wm size 2>/dev/null", "r");
         if (p) {
             char b[160];

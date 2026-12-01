@@ -129,6 +129,22 @@ static int Inject(const char *sopath) {
     printf("dlopen @ 0x%lx\n", dlopen_addr);
     if (!dlopen_addr) return 22;
 
+    {
+        FILE *wp = popen("wm size 2>/dev/null", "r");
+        int w = 0, h = 0;
+        if (wp) {
+            char b[200];
+            while (fgets(b, sizeof(b), wp))
+                if (sscanf(b, "Physical size: %dx%d", &w, &h) == 2) break;
+            pclose(wp);
+        }
+        if (w > 0 && h > 0) {
+            FILE *g = fopen("/data/adb/modules/tycoon_streamer/geom.txt", "w");
+            if (g) { fprintf(g, "%dx%d", w, h); fclose(g); chmod("/data/adb/modules/tycoon_streamer/geom.txt", 0644); }
+            printf("geom %dx%d\n", w, h);
+        }
+    }
+
     if (ptrace(PTRACE_ATTACH, pid, nullptr, nullptr)) { printf("attach fail\n"); return 23; }
     int st = 0;
     waitpid(pid, &st, 0);
