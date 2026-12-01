@@ -145,6 +145,7 @@ static int Inject(const char *sopath) {
             char cmd[96];
             snprintf(cmd, sizeof(cmd), "setprop tyc.geom %dx%d", w, h);
             system(cmd);
+            system("setprop tyc.always 1");
             printf("geom %dx%d\n", w, h);
         }
     }

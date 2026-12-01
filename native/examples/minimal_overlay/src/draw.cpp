@@ -3,7 +3,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <sys/system_properties.h>
 #include <cstdlib>
+#include <sys/system_properties.h>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -110,6 +112,8 @@ void CenterWindow() {
     android::ANativeWindowCreator::SetPosition(window, surface_screen_x, surface_screen_y);
 }
 bool GameFocused() {
+    char v[8] = {0};
+    if (__system_property_get("tyc.always", v) > 0 && v[0] == '1') return true;
     const char *cmds[] = {
         "dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -3",
         "dumpsys activity activities 2>/dev/null | grep -m1 ResumedActivity",
@@ -417,7 +421,7 @@ void drawBegin() {
 void Layout_tick_UI(bool *running) {
     g_running_ptr = running;
     const auto now = Clock::now();
-    if (last_fg == Clock::time_point{} || now - last_fg > std::chrono::milliseconds(1500)) {
+    if (last_fg == Clock::time_point{} || now - last_fg > std::chrono::milliseconds(3000)) {
         last_fg = now;
         bool fg = GameFocused() || std::getenv("TYC_ALWAYS") || access("/data/local/tmp/tyc_always", 0) == 0;
         if (fg != g_visible) {

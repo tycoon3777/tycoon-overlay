@@ -2,6 +2,7 @@
 #include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
+#include <chrono>
 #include <cstring>
 #include <sys/system_properties.h>
 #include <android/log.h>
@@ -58,10 +59,14 @@ static void *Run(void *) {
 
     bool running = true;
     while (running && !g_stop) {
+        auto frame_start = std::chrono::steady_clock::now();
         drawBegin();
         graphics->NewFrame(false);
         Layout_tick_UI(&running);
         graphics->EndFrame();
+        auto spent = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - frame_start).count();
+        if (spent < 33) usleep((useconds_t)((33 - spent) * 1000));
     }
     Touch::Close();
     graphics->Shutdown();
