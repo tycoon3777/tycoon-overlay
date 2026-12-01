@@ -48,8 +48,11 @@ static void *Run(void *) {
     if (!window) { __android_log_print(ANDROID_LOG_INFO, "TYC", "no window"); return nullptr; }
     if (!graphics->Init_Render(window, pw, ph)) { __android_log_print(ANDROID_LOG_INFO, "TYC", "render init fail"); return nullptr; }
     __android_log_print(ANDROID_LOG_INFO, "TYC", "window ok");
-    if (!Touch::Init({(float)abs_ScreenX, (float)abs_ScreenY}, true))
+    extern bool g_touch_ok;
+    if (!Touch::Init({(float)abs_ScreenX, (float)abs_ScreenY}, true)) {
+        g_touch_ok = false;
         __android_log_print(ANDROID_LOG_INFO, "TYC", "touch init fail (continuing)");
+    }
     else __android_log_print(ANDROID_LOG_INFO, "TYC", "touch ok");
     init_My_drawdata();
 

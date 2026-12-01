@@ -35,6 +35,7 @@ constexpr float kRailW = 132.0f;
 constexpr float kBarW = 132.0f;
 constexpr float kBarH = 14.0f;
 bool g_visible = true;
+bool g_touch_ok = true;
 bool *g_running_ptr = nullptr;
 Clock::time_point last_fg{};
 constexpr float kRowH = 52.0f;
@@ -65,8 +66,8 @@ ImVec2 drag_touch_start{};
 ImVec2 drag_surface_start{};
 
 int g_tab = 0;
-const char *kTabNames[] = {"VISUAL", "AIMBOT", "SENSI", "MEMORY", "INFO"};
-const char *kRailLabels[] = {"esp Visuals", "esp Cooling", "esp Aimbot", "esp Settings", "esp Info"};
+const char *kTabNames[] = {"ESP VISUALS", "AIMBOT"};
+const char *kRailLabels[] = {"esp Visuals", "esp Aimbot"};
 
 struct Feat { const char *name; bool on; };
 Feat fVisual[] = {
@@ -100,7 +101,7 @@ int LogicalLayerHeight() {
 }
 void CenterWindow() {
     surface_screen_x = (abs_ScreenX - native_window_screen_x) * .5f;
-    surface_screen_y = collapsed ? abs_ScreenY - native_window_screen_y - 130.0f
+    surface_screen_y = collapsed ? abs_ScreenY - (kTopMargin + kBarH) * layer_scale - 10.0f
                                  : (abs_ScreenY - native_window_screen_y) * .5f;
     android::ANativeWindowCreator::SetPosition(window, surface_screen_x, surface_screen_y);
 }
@@ -266,7 +267,7 @@ void DrawTabRail(ImDrawList *dl, ImVec2 min, ImVec2 max) {
     (void)max;
     const float rh = 56.0f;
     ImFont *f = ImGui::GetIO().FontDefault;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 2; ++i) {
         ImVec2 p(min.x, min.y + i * rh);
         ImGui::SetCursorScreenPos(p);
         ImGui::InvisibleButton((std::string("##tab") + std::to_string(i)).c_str(), {kRailW - 16, rh - 8});
@@ -323,59 +324,20 @@ void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
                            fVisual[i].name, &fVisual[i].on);
             }
             break;
-        case 1:
+        default:
             ColTitle(min.x, top, "AIM ASSIST");
             ColTitle(min.x + colW + gap, top, "AIM SETTINGS");
             FeatureRow(min.x, rowTop, colW, "Aimbot", &fAimbot[0].on);
             FeatureRow(min.x, rowTop + 50, colW, "Aim Silent", &fAimbot[1].on,
                        "Targets are ignored unless the target is locked");
             FeatureRow(min.x, rowTop + 118, colW, "Silent Mode", &fAimbot[2].on);
-            FeatureRow(min.x, rowTop + 168, colW, "Reset", &fAimbot[3].on);
-            FeatureRow(min.x + colW + gap, rowTop, colW, "Ignore Knocked", &fAimbot[4].on);
-            FeatureRow(min.x + colW + gap, rowTop + 50, colW, "Aim Line", &auto_fire);
+            FeatureRow(min.x + colW + gap, rowTop, colW, "Ignore Knocked", &fAimbot[3].on);
+            FeatureRow(min.x + colW + gap, rowTop + 50, colW, "Fire Check", &fAimbot[4].on);
             SliderRow(min.x + colW + gap, rowTop + 100, colW, "Aims FOV Range Size", &fov_val, 40, 600, "px");
-            SliderRow(min.x + colW + gap, rowTop + 168, colW, "Circle Size", &range_val, 20, 300, "px");
-            SliderRow(min.x + colW + gap, rowTop + 236, colW, "Circle Smoothness", &smooth, 0.0f, 1.0f);
-            break;
-        case 2:
-            ColTitle(min.x, top, "SENSITIVITY");
-            ColTitle(min.x + colW + gap, top, "TUNING");
-            SliderRow(min.x, rowTop, colW, "Sensi X", &sensi_x, 0.1f, 5.0f);
-            SliderRow(min.x, rowTop + 70, colW, "Sensi Y", &sensi_y, 0.1f, 5.0f);
-            SliderRow(min.x + colW + gap, rowTop, colW, "Smoothness", &smooth, 0.0f, 1.0f);
-            SliderRow(min.x + colW + gap, rowTop + 70, colW, "Jitter", &jitter, 0.0f, 1.0f);
-            break;
-        case 3:
-            ColTitle(min.x, top, "MEMORY");
-            ColTitle(min.x + colW + gap, top, "SYSTEM");
-            SliderRow(min.x, rowTop, colW, "Joystick Speed", &joy_speed, 0.5f, 4.0f);
-            FeatureRow(min.x, rowTop + 70, colW, "Auto Fire", &auto_fire);
-            FeatureRow(min.x + colW + gap, rowTop, colW, "Unlock 144 FPS", &fps144);
-            ImGui::SetCursorScreenPos({min.x + colW + gap, rowTop + 50});
-            ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(22, 24, 30, 220));
-            if (ImGui::Button("RESET GUEST", {colW, 38})) {}
-            ImGui::PopStyleColor();
-            break;
-        default:
-            ColTitle(min.x, top, "LICENSE");
-            ColTitle(min.x + colW + gap, top, "MENU BUTTON");
-            ImGui::SetCursorScreenPos({min.x, rowTop});
-            ImGui::PushStyleColor(ImGuiCol_Text, C_TXT_DIM);
-            ImGui::TextUnformatted("Seller   @tycoon3777");
-            ImGui::TextUnformatted("Key      TYC-XXXX-XXXX-XXXX");
-            ImGui::TextUnformatted("Expiry   LIFETIME");
-            ImGui::PopStyleColor();
-            for (int i = 0; i < 4; ++i) {
-                ImGui::SetCursorScreenPos({min.x + colW + gap + (i % 2) * (colW * .5f),
-                                           rowTop + (i / 2) * 44.0f});
-                ImGui::PushStyleColor(ImGuiCol_Button, menu_btn == i ? C_RED : IM_COL32(22, 24, 30, 220));
-                ImGui::PushStyleColor(ImGuiCol_Text, menu_btn == i ? IM_COL32(255,255,255,255) : C_TXT_DIM);
-                if (ImGui::Button(kMenuBtn[i], {colW * .5f - 4, 36})) menu_btn = i;
-                ImGui::PopStyleColor(2);
-            }
-            ImGui::SetCursorScreenPos({min.x + colW + gap, rowTop + 96});
+            SliderRow(min.x + colW + gap, rowTop + 168, colW, "Circle Smoothness", &smooth, 0.0f, 1.0f);
+            ImGui::SetCursorScreenPos({min.x, rowTop + 168});
             ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(138, 18, 30, 235));
-            if (ImGui::Button("EXIT MENU", {colW, 40})) {
+            if (ImGui::Button("EXIT MENU", {colW, 38})) {
                 collapsed = true;
                 ApplyLayerGeometry();
                 CenterWindow();
@@ -399,6 +361,7 @@ void init_My_drawdata() {
     style.FrameRounding = 6;
     style.Colors[ImGuiCol_WindowBg] = {0, 0, 0, 0};
 
+    if (!g_touch_ok) collapsed = false;
     layer_scale = std::min({1.0f,
         (abs_ScreenX - 16.0f) / kProducerWidth,
         (abs_ScreenY - 32.0f) / kProducerHeight});
@@ -491,29 +454,6 @@ void Layout_tick_UI(bool *running) {
     DrawDragon(dl, dmin, dmax, true, IM_COL32(255, 255, 255, 105),
                IM_COL32(255, 255, 255, 26), IM_COL32(255, 255, 255, 52));
 
-    {
-        ImFont *bf = ImGui::GetIO().FontDefault;
-        const char *big = "TYCOON THE DRAGON";
-        float bs = 100.0f;
-        ImVec2 bt = bf->CalcTextSizeA(bs, 10000.0f, 0.0f, big);
-        bs *= (kBaseWidth + 140.0f) / std::max(1.0f, bt.x);
-        bt = bf->CalcTextSizeA(bs, 10000.0f, 0.0f, big);
-        float ty = glass_min.y + kBaseHeight * 0.58f;
-        float tx = glass_min.x + (kBaseWidth - bt.x) * .5f - 18.0f;
-        dl->AddText(bf, bs, {tx + 3, ty + 3}, IM_COL32(120, 6, 14, 170), big);
-        dl->AddText(bf, bs, {tx, ty}, IM_COL32(224, 22, 34, 245), big);
-    }
-
-    {
-        ImFont *sf = ImGui::GetIO().FontDefault;
-        const char *sr = "search...";
-        ImVec2 st = sf->CalcTextSizeA(17.0f, 1000.0f, 0.0f, sr);
-        dl->AddRectFilled({kSideMargin + kBaseWidth * .5f - 90, glass_max.y - 40},
-                          {kSideMargin + kBaseWidth * .5f + 90, glass_max.y - 16},
-                          IM_COL32(255, 255, 255, 16), 12.0f);
-        dl->AddText(sf, 17.0f, {kSideMargin + kBaseWidth * .5f - st.x * .5f, glass_max.y - 36},
-                    IM_COL32(150, 156, 170, 200), sr);
-    }
     dl->AddRectFilled({kSideMargin + 20, kTopMargin + 18}, {kSideMargin + 24, kTopMargin + 48}, C_RED, 1.0f);
     dl->AddText({kSideMargin + 34, kTopMargin + 12}, C_TXT, "TYCOON");
     dl->AddText({kSideMargin + 34, kTopMargin + 42}, IM_COL32(232, 32, 52, 255), "S T R E A M E R");
