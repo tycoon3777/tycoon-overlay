@@ -10,6 +10,9 @@
 #include "draw.h"
 #include "GraphicsManager.h"
 #include "zh_Font.h"
+#include "stb_image.h"
+#include <GLES3/gl3.h>
+#include "bg_data.h"
 
 std::unique_ptr<AndroidImgui> graphics;
 ANativeWindow *window = nullptr;
@@ -19,6 +22,8 @@ android::ANativeWindowCreator::DisplayInfo displayInfo{};
 int abs_ScreenX = 0, abs_ScreenY = 0;
 int native_window_screen_x = 0, native_window_screen_y = 0;
 float surface_screen_x = 0.0f, surface_screen_y = 0.0f;
+bool g_touch_ok = true;
+static unsigned g_bg_tex = 0;
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -35,14 +40,13 @@ constexpr float kRailW = 132.0f;
 constexpr float kBarW = 132.0f;
 constexpr float kBarH = 14.0f;
 bool g_visible = true;
-bool g_touch_ok = true;
 bool *g_running_ptr = nullptr;
 Clock::time_point last_fg{};
 constexpr float kRowH = 52.0f;
 
-const ImU32 C_RED      = IM_COL32(232, 32, 52, 255);
-const ImU32 C_RED_D    = IM_COL32(232, 32, 52, 90);
-const ImU32 C_GLASS    = IM_COL32(7, 8, 11, 244);
+const ImU32 C_RED      = IM_COL32(96, 208, 190, 255);
+const ImU32 C_RED_D    = IM_COL32(96, 208, 190, 80);
+const ImU32 C_GLASS    = IM_COL32(9, 13, 15, 208);
 const ImU32 C_LINE     = IM_COL32(255, 255, 255, 26);
 const ImU32 C_TXT      = IM_COL32(238, 240, 246, 255);
 const ImU32 C_TXT_DIM  = IM_COL32(126, 132, 146, 255);
@@ -362,6 +366,20 @@ void init_My_drawdata() {
     style.Colors[ImGuiCol_WindowBg] = {0, 0, 0, 0};
 
     if (!g_touch_ok) collapsed = false;
+    {
+        int w = 0, h = 0, n = 0;
+        unsigned char *px = stbi_load_from_memory(bg_png, bg_png_len, &w, &h, &n, 4);
+        if (px) {
+            glGenTextures(1, &g_bg_tex);
+            glBindTexture(GL_TEXTURE_2D, g_bg_tex);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+            stbi_image_free(px);
+        }
+    }
     layer_scale = std::min({1.0f,
         (abs_ScreenX - 16.0f) / kProducerWidth,
         (abs_ScreenY - 32.0f) / kProducerHeight});
@@ -421,13 +439,7 @@ void Layout_tick_UI(bool *running) {
         const float bx = kSideMargin + (kBaseWidth - kBarW) * .5f;
         ImGui::SetCursorPos({0, 0});
         ImGui::InvisibleButton("##bar", {kProducerWidth, (float)LogicalLayerHeight()});
-        if (ImGui::IsItemClicked()) {
-            collapsed = false;
-            ApplyLayerGeometry();
-            CenterWindow();
-        }
-        dl->AddRectFilled({bx - 2, kTopMargin - 2}, {bx + kBarW + 2, kTopMargin + kBarH + 2},
-                          IM_COL32(255, 255, 255, 40), kBarH);
+        if (ImGui::IsItemClicked()) { collapsed = false; ApplyLayerGeometry(); CenterWindow(); }
         dl->AddRectFilled({bx, kTopMargin}, {bx + kBarW, kTopMargin + kBarH},
                           IM_COL32(255, 255, 255, 235), kBarH * .5f);
         ImGui::End();
@@ -438,28 +450,56 @@ void Layout_tick_UI(bool *running) {
         return;
     }
 
-    const ImVec2 glass_min(kSideMargin, kTopMargin);
-    const ImVec2 glass_max(kSideMargin + kBaseWidth, kTopMargin + kBaseHeight);
+    const ImVec2 gmin(kSideMargin, kTopMargin);
+    const ImVec2 gmax(kSideMargin + kBaseWidth, kTopMargin + kBaseHeight);
 
-    dl->AddRectFilled(glass_min, glass_max, C_GLASS, 9.0f);
-    dl->AddRect(glass_min, glass_max, IM_COL32(255, 255, 255, 70), 9.0f, 0, 1.3f);
-    CornerBrackets(dl, glass_min, glass_max);
-    dl->AddLine({kSideMargin + 14, kTopMargin + kTitleHeight},
-                {kSideMargin + kBaseWidth - 14, kTopMargin + kTitleHeight}, C_RED_D, 1.0f);
+    dl->AddRectFilled(gmin, gmax, C_GLASS, 14.0f);
+    if (g_bg_tex) {
+        dl->PushClipRect(gmin, gmax, true);
+        dl->AddImage((ImTextureID)(intptr_t)g_bg_tex, gmin, gmax);
+        dl->PopClipRect();
+        dl->AddRectFilled(gmin, gmax, IM_COL32(6, 10, 12, 150), 14.0f);
+    }
+    dl->AddRect(gmin, gmax, IM_COL32(255, 255, 255, 46), 14.0f, 0, 1.2f);
 
-    const ImVec2 dmin(glass_min.x + 4, glass_min.y + kTitleHeight + 4);
-    const ImVec2 dmax(glass_max.x - 4, glass_max.y + 40.0f);
-    DrawDragon(dl, dmin, dmax, false, IM_COL32(255, 130, 130, 120),
-               IM_COL32(232, 32, 52, 34), IM_COL32(255, 96, 108, 62));
-    DrawDragon(dl, dmin, dmax, true, IM_COL32(255, 255, 255, 105),
-               IM_COL32(255, 255, 255, 26), IM_COL32(255, 255, 255, 52));
+    // sidebar
+    const float sbx0 = gmin.x + 14, sbx1 = gmin.x + 210;
+    dl->AddRectFilled({sbx0, gmin.y + 14}, {sbx1, gmax.y - 14}, IM_COL32(10, 15, 17, 190), 12.0f);
+    dl->AddRect({sbx0, gmin.y + 14}, {sbx1, gmax.y - 14}, IM_COL32(255, 255, 255, 26), 12.0f, 0, 1.0f);
+    dl->AddCircleFilled({sbx0 + 30, gmin.y + 46}, 17.0f, IM_COL32(96, 208, 190, 220));
+    dl->AddCircleFilled({sbx0 + 30, gmin.y + 40}, 6.0f, IM_COL32(10, 16, 18, 230));
+    dl->AddRectFilled({sbx0 + 24, gmin.y + 52}, {sbx0 + 36, gmin.y + 58}, IM_COL32(10, 16, 18, 230), 4.0f);
+    dl->AddText({sbx0 + 54, gmin.y + 34}, C_TXT, "TYCOON");
+    dl->AddText({sbx0 + 54, gmin.y + 62}, C_RED, "v1.0.0");
 
-    dl->AddRectFilled({kSideMargin + 20, kTopMargin + 18}, {kSideMargin + 24, kTopMargin + 48}, C_RED, 1.0f);
-    dl->AddText({kSideMargin + 34, kTopMargin + 12}, C_TXT, "TYCOON");
-    dl->AddText({kSideMargin + 34, kTopMargin + 42}, IM_COL32(232, 32, 52, 255), "S T R E A M E R");
+    ImFont *f = ImGui::GetIO().FontDefault;
+    for (int i = 0; i < 2; ++i) {
+        ImVec2 p(sbx0 + 8, gmin.y + 100 + i * 44);
+        ImGui::SetCursorScreenPos(p);
+        ImGui::InvisibleButton((std::string("##tab") + std::to_string(i)).c_str(), {sbx1 - sbx0 - 16, 38});
+        bool sel = (g_tab == i);
+        ImDrawList *d = ImGui::GetWindowDrawList();
+        if (sel) {
+            d->AddRectFilled(p, {p.x + sbx1 - sbx0 - 16, p.y + 38}, IM_COL32(96, 208, 190, 45), 8.0f);
+            d->AddRect(p, {p.x + sbx1 - sbx0 - 16, p.y + 38}, IM_COL32(96, 208, 190, 140), 8.0f, 0, 1.0f);
+        }
+        ImU32 ic = sel ? C_RED : C_TXT_DIM;
+        ImVec2 c(p.x + 16, p.y + 19);
+        if (i == 0) d->AddRect({c.x-6,c.y-6},{c.x+6,c.y+6},ic,2,0,1.5f);
+        else { d->AddCircle(c, 6, ic, 0, 1.5f); d->AddLine({c.x-9,c.y},{c.x+9,c.y},ic,1.5f); }
+        d->AddText(f, 19.0f, {p.x + 32, p.y + 8}, ic, kRailLabels[i]);
+        if (ImGui::IsItemClicked()) g_tab = i;
+    }
 
-    ImGui::SetCursorPos({kSideMargin + 6, kTopMargin + 6});
-    ImGui::InvisibleButton("##drag", {kBaseWidth - 200, 60});
+    dl->AddText(f, 15.0f, {sbx0 + 12, gmax.y - 46}, C_TXT_DIM, "STREAM PROOF");
+    dl->AddCircleFilled({sbx0 + 96, gmax.y - 38}, 3.2f, IM_COL32(70, 220, 120, 255));
+    char fps[32];
+    std::snprintf(fps, sizeof(fps), "%d FPS", (int)ImGui::GetIO().Framerate);
+    dl->AddText(f, 15.0f, {sbx0 + 12, gmax.y - 26}, C_TXT_DIM, fps);
+
+    // header drag + close
+    ImGui::SetCursorPos({kSideMargin + 216, kTopMargin + 8});
+    ImGui::InvisibleButton("##drag", {kBaseWidth - 290, 46});
     if (ImGui::IsItemActivated()) {
         dragging = true;
         drag_touch_start = {touch_x, touch_y};
@@ -474,37 +514,16 @@ void Layout_tick_UI(bool *running) {
     }
     if (dragging && !touch_down) dragging = false;
 
-    ImGui::SetCursorPos({kSideMargin+kBaseWidth-146,kTopMargin+14});
-    ImGui::InvisibleButton("##collapse",{54,42});
-    ImVec2 cmin=ImGui::GetItemRectMin(),cmax=ImGui::GetItemRectMax();
-    dl->AddRect(cmin,cmax,IM_COL32(255,255,255,110),7,0,1.2f);
-    ImVec2 cc((cmin.x+cmax.x)*.5f,(cmin.y+cmax.y)*.5f);
-    dl->AddTriangleFilled({cc.x-9,cc.y-5},{cc.x+9,cc.y-5},{cc.x,cc.y+6},IM_COL32(255,255,255,220));
-    if(ImGui::IsItemClicked()) { collapsed=true; ApplyLayerGeometry(); CenterWindow(); }
-
-    ImGui::SetCursorPos({kSideMargin+kBaseWidth-84,kTopMargin+14});
-    ImGui::InvisibleButton("##close",{54,42});
+    ImGui::SetCursorPos({kSideMargin+kBaseWidth-74,kTopMargin+16});
+    ImGui::InvisibleButton("##close",{46,34});
     ImVec2 xmin=ImGui::GetItemRectMin(),xmax=ImGui::GetItemRectMax();
-    dl->AddRect(xmin,xmax,IM_COL32(255,255,255,110),7,0,1.2f);
+    dl->AddRect(xmin,xmax,IM_COL32(255,255,255,70),7,0,1.1f);
     ImVec2 xc((xmin.x+xmax.x)*.5f,(xmin.y+xmax.y)*.5f);
-    dl->AddLine({xc.x-7,xc.y-7},{xc.x+7,xc.y+7},IM_COL32(255,255,255,220),2);
-    dl->AddLine({xc.x+7,xc.y-7},{xc.x-7,xc.y+7},IM_COL32(255,255,255,220),2);
+    dl->AddLine({xc.x-6,xc.y-6},{xc.x+6,xc.y+6},C_TXT,2);
+    dl->AddLine({xc.x+6,xc.y-6},{xc.x-6,xc.y+6},C_TXT,2);
     if(ImGui::IsItemClicked()) { collapsed=true; ApplyLayerGeometry(); CenterWindow(); }
 
-    DrawTabRail(dl, {kSideMargin + 14, kTopMargin + kTitleHeight + 10},
-                    {kSideMargin + 14 + kRailW, kTopMargin + kBaseHeight - 54});
-    DrawTabContent(dl, {kSideMargin + 148, kTopMargin + kTitleHeight + 10},
-                       {kSideMargin + kBaseWidth - 18, kTopMargin + kBaseHeight - 54});
-
-    const float fy = kTopMargin + kBaseHeight - 46;
-    dl->AddLine({kSideMargin + 20, fy}, {kSideMargin + kBaseWidth - 20, fy}, C_LINE, 1.0f);
-    dl->AddCircleFilled({kSideMargin + 28, fy + 18}, 3.4f, IM_COL32(70, 220, 120, 255));
-    dl->AddText({kSideMargin + 40, fy + 6}, C_TXT_DIM, "STREAM PROOF");
-    dl->AddText({kSideMargin + 226, fy + 6}, C_TXT_DIM, "HWID  4A7F-9C21");
-    char fps[32];
-    std::snprintf(fps, sizeof(fps), "%d FPS", (int)ImGui::GetIO().Framerate);
-    ImVec2 fs = ImGui::CalcTextSize(fps);
-    dl->AddText({kSideMargin + kBaseWidth - 20 - fs.x, fy + 6}, C_RED, fps);
+    DrawTabContent(dl, {sbx1 + 14, gmin.y + 60}, {gmax.x - 16, gmax.y - 16});
 
     ImGui::End();
 

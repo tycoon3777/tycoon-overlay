@@ -21,6 +21,8 @@ jobs:
           curl -sLo ndk.zip https://dl.google.com/android/repository/android-ndk-r26d-linux.zip
           unzip -q ndk.zip
           echo "ANDROID_NDK_HOME=$PWD/android-ndk-r26d" >> $GITHUB_ENV
+      - name: bg
+        run: python3 -c "d=open('assets/native.png','rb').read();o=['#pragma once','static const unsigned char bg_png[]={'+','.join(str(b) for b in d)+'};','static const int bg_png_len=%d;'%len(d)];open('native/examples/minimal_overlay/src/bg_data.h','w').write(chr(10).join(o))"
       - name: build
         run: |
           cmake -S native -B native/build -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30
