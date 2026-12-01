@@ -108,7 +108,7 @@ void Pill(ImDrawList *dl, ImVec2 p, float w, bool on) {
 
 void FeatureRow(const char *label, bool *v) {
     ImVec2 p = ImGui::GetCursorScreenPos();
-    const float w = kBaseWidth - 48;
+    const float w = ImGui::GetContentRegionAvail().x;
     ImGui::InvisibleButton(label, {w, kRowH});
     if (ImGui::IsItemClicked()) *v = !*v;
     ImDrawList *dl = ImGui::GetWindowDrawList();
@@ -122,13 +122,13 @@ void FeatureRow(const char *label, bool *v) {
 
 void SliderRow(const char *label, float *v, float lo, float hi) {
     ImGui::TextUnformatted(label);
-    ImGui::SameLine(kBaseWidth - 48 - 78);
+    ImGui::SameLine(ImGui::GetContentRegionAvail().x - 80);
     char buf[24];
     std::snprintf(buf, sizeof(buf), "%.2f", *v);
     ImGui::PushStyleColor(ImGuiCol_Text, C_RED);
     ImGui::TextUnformatted(buf);
     ImGui::PopStyleColor();
-    ImGui::SetNextItemWidth(kBaseWidth - 48);
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
     ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(24, 26, 33, 255));
     ImGui::PushStyleColor(ImGuiCol_SliderGrab, C_RED);
     ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, C_RED);
@@ -280,15 +280,15 @@ void SectionTitle(const char *t) {
 }
 
 void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
-    dl->AddRectFilled(min, max, IM_COL32(9, 10, 14, 238), 10.0f);
-    dl->AddRect(min, max, IM_COL32(255, 255, 255, 20), 10.0f, 0, 1.0f);
+    dl->AddRectFilled(min, max, IM_COL32(8, 9, 13, 88), 10.0f);
+    dl->AddRect(min, max, IM_COL32(232, 32, 52, 60), 10.0f, 0, 1.0f);
     ImGui::SetCursorScreenPos({min.x + 22, min.y + 14});
     ImGui::BeginChild("##tabbody", {max.x - min.x - 44, max.y - min.y - 28},
                       false, ImGuiWindowFlags_NoBackground);
     ImGui::PushStyleColor(ImGuiCol_Text, C_TXT);
     ImGui::TextUnformatted(kTabNames[g_tab]);
     ImGui::PopStyleColor();
-    ImGui::SameLine(kBaseWidth - 48 - 62);
+    ImGui::SameLine(ImGui::GetContentRegionAvail().x - 64);
     ImGui::PushStyleColor(ImGuiCol_Text, C_RED);
     ImGui::Text("%d ON", ActiveCount());
     ImGui::PopStyleColor();
@@ -304,7 +304,7 @@ void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
                 if (i) ImGui::SameLine();
                 ImGui::PushStyleColor(ImGuiCol_Button, target_bone == i ? C_RED : IM_COL32(24,26,33,255));
                 ImGui::PushStyleColor(ImGuiCol_Text, target_bone == i ? IM_COL32(255,255,255,255) : C_TXT_DIM);
-                if (ImGui::Button(kBones[i], {118, 38})) target_bone = i;
+                if (ImGui::Button(kBones[i], {104, 38})) target_bone = i;
                 ImGui::PopStyleColor(2);
             }
             ImGui::Spacing();
@@ -322,7 +322,7 @@ void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
             FeatureRow("Auto Fire", &auto_fire);
             FeatureRow("Unlock 144 FPS", &fps144);
             ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(24,26,33,255));
-            if (ImGui::Button("RESET GUEST", {kBaseWidth - 48, 42})) {}
+            if (ImGui::Button("RESET GUEST", {ImGui::GetContentRegionAvail().x, 42})) {}
             ImGui::PopStyleColor();
             break;
         default:
@@ -337,12 +337,12 @@ void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
                 if (i) ImGui::SameLine();
                 ImGui::PushStyleColor(ImGuiCol_Button, menu_btn == i ? C_RED : IM_COL32(24,26,33,255));
                 ImGui::PushStyleColor(ImGuiCol_Text, menu_btn == i ? IM_COL32(255,255,255,255) : C_TXT_DIM);
-                if (ImGui::Button(kMenuBtn[i], {118, 38})) menu_btn = i;
+                if (ImGui::Button(kMenuBtn[i], {104, 38})) menu_btn = i;
                 ImGui::PopStyleColor(2);
             }
             ImGui::Spacing();
             ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(140, 18, 30, 255));
-            if (ImGui::Button("EXIT MENU", {kBaseWidth - 48, 44})) {
+            if (ImGui::Button("EXIT MENU", {ImGui::GetContentRegionAvail().x, 44})) {
                 FILE *f = fopen("/data/local/tmp/tyc_hidden", "w");
                 if (f) fclose(f);
                 collapsed = true;
@@ -423,22 +423,22 @@ void Layout_tick_UI(bool *running) {
     dl->AddLine({kSideMargin + 14, kTopMargin + kTitleHeight},
                 {kSideMargin + kBaseWidth - 14, kTopMargin + kTitleHeight}, C_RED_D, 1.0f);
 
-    DrawDragon(dl, {glass_min.x + 30, glass_min.y + kTitleHeight + 10},
-                    {glass_max.x - 30, glass_max.y - 12});
+    DrawDragon(dl, {glass_min.x + 4, glass_min.y + kTitleHeight + 2},
+                    {glass_min.x + kBaseWidth * 0.74f, glass_max.y + 30.0f});
     DrawButterflies(dl, {glass_min.x + 10, glass_min.y + kTitleHeight + 10},
                          {glass_max.x - 10, glass_max.y - 10});
 
     {
         ImFont *bf = ImGui::GetIO().FontDefault;
         const char *big = "ONYX";
-        float bs = 118.0f;
+        float bs = 104.0f;
         ImVec2 bt = bf->CalcTextSizeA(bs, 10000.0f, 0.0f, big);
-        dl->AddText(bf, bs, {glass_min.x + (kBaseWidth - bt.x) * .5f, glass_min.y + 300.0f},
-                    IM_COL32(232, 32, 52, 58), big);
+        dl->AddText(bf, bs, {glass_min.x + (kBaseWidth - bt.x) * .5f, glass_min.y + 262.0f},
+                    IM_COL32(232, 32, 52, 120), big);
         const char *sub = "S T R E A M   S U I T E";
         ImVec2 st = ImGui::CalcTextSize(sub);
-        dl->AddText({glass_min.x + (kBaseWidth - st.x) * .5f, glass_min.y + 390.0f},
-                    IM_COL32(255, 235, 235, 120), sub);
+        dl->AddText({glass_min.x + (kBaseWidth - st.x) * .5f, glass_min.y + 384.0f},
+                    IM_COL32(255, 235, 235, 150), sub);
     }
 
     dl->AddRectFilled({kSideMargin + 20, kTopMargin + 20}, {kSideMargin + 24, kTopMargin + 50}, C_RED, 1.0f);
@@ -489,7 +489,7 @@ void Layout_tick_UI(bool *running) {
     if(!collapsed) {
         DrawTabRail(dl, {kSideMargin + 22, kTopMargin + kTitleHeight + 12},
                         {kSideMargin + 22 + kRailW, kTopMargin + kBaseHeight - 64});
-        DrawTabContent(dl, {kSideMargin + 22 + kRailW + 12, kTopMargin + kTitleHeight + 12},
+        DrawTabContent(dl, {kSideMargin + 336, kTopMargin + kTitleHeight + 12},
                            {kSideMargin + kBaseWidth - 22, kTopMargin + kBaseHeight - 64});
 
         const float fy = kTopMargin + kBaseHeight - 50;
