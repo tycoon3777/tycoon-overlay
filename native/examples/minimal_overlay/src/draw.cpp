@@ -160,7 +160,22 @@ void FeatureRow(float x, float y, float w, const char *label, bool *v,
     dl->AddText({x, y + 5}, *v ? C_TXT : C_TXT_DIM, label);
     if (sub) dl->AddText(f, 16.0f, {x, y + 30}, IM_COL32(118, 124, 138, 255), sub);
     Pill(dl, {x + w - 46, y + 7}, 40, *v);
-    dl->AddLine({x, y + h - 8}, {x + w, y + h - 8}, C_LINE, 1.0f);
+}
+
+void InfoRow(float x, float y, float w, const char *k, const char *v) {
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    ImFont *f = ImGui::GetIO().FontDefault;
+    dl->AddText(f, 19.0f, {x, y}, IM_COL32(196, 204, 208, 255), k);
+    ImVec2 ts = f->CalcTextSizeA(19.0f, 4000.0f, 0.0f, v);
+    dl->AddText(f, 19.0f, {x + w - ts.x, y}, IM_COL32(255, 255, 255, 255), v);
+}
+
+void TealButton(float x, float y, float w, float h, const char *t) {
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    ImFont *f = ImGui::GetIO().FontDefault;
+    dl->AddRectFilled({x, y}, {x + w, y + h}, IM_COL32(58, 190, 172, 235), 9.0f);
+    ImVec2 ts = f->CalcTextSizeA(20.0f, 4000.0f, 0.0f, t);
+    dl->AddText(f, 20.0f, {x + (w - ts.x) * .5f, y + (h - 24) * .5f}, IM_COL32(255, 255, 255, 255), t);
 }
 
 void SliderRow(float x, float y, float w, const char *label, float *v, float lo, float hi,
@@ -310,49 +325,55 @@ void SectionTitle(const char *t) {
 void ColTitle(float x, float y, const char *t) {
     ImDrawList *dl = ImGui::GetWindowDrawList();
     ImFont *f = ImGui::GetIO().FontDefault;
-    dl->AddText(f, 20.0f, {x, y}, IM_COL32(232, 32, 52, 240), t);
-    dl->AddLine({x, y + 28}, {x + 90, y + 28}, IM_COL32(232, 32, 52, 110), 1.0f);
+    dl->AddRectFilled({x, y + 2}, {x + 3, y + 24}, IM_COL32(96, 208, 190, 255), 1.0f);
+    dl->AddText(f, 21.0f, {x + 12, y}, IM_COL32(120, 226, 208, 255), t);
+}
+
+void Card(ImDrawList *dl, ImVec2 a, ImVec2 b) {
+    dl->AddRectFilled(a, b, IM_COL32(14, 24, 26, 150), 12.0f);
+    dl->AddRect(a, b, IM_COL32(96, 208, 190, 90), 12.0f, 0, 1.1f);
 }
 
 void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
-    dl->AddRectFilled(min, max, IM_COL32(6, 7, 10, 70), 8.0f);
-    dl->AddRect(min, max, IM_COL32(255, 255, 255, 22), 8.0f, 0, 1.0f);
-    const float gap = 26.0f;
+    const float gap = 16.0f;
     const float colW = (max.x - min.x - gap) * 0.5f;
-    const float top = min.y + 8.0f;
-    const float rowTop = top + 38.0f;
 
-    switch (g_tab) {
-        case 0:
-            ColTitle(min.x, top, "ESP VISUALS");
-            ColTitle(min.x + colW + gap, top, "EXTRAS");
-            for (int i = 0; i < (int)(sizeof(fVisual)/sizeof(Feat)); ++i) {
-                int col = i < 5 ? 0 : 1, row = i < 5 ? i : i - 5;
-                FeatureRow(min.x + col * (colW + gap), rowTop + row * 50.0f, colW,
-                           fVisual[i].name, &fVisual[i].on);
-            }
-            break;
-        default:
-            ColTitle(min.x, top, "AIM ASSIST");
-            ColTitle(min.x + colW + gap, top, "AIM SETTINGS");
-            FeatureRow(min.x, rowTop, colW, "Aimbot", &fAimbot[0].on);
-            FeatureRow(min.x, rowTop + 50, colW, "Aim Silent", &fAimbot[1].on,
-                       "Targets are ignored unless the target is locked");
-            FeatureRow(min.x, rowTop + 118, colW, "Silent Mode", &fAimbot[2].on);
-            FeatureRow(min.x + colW + gap, rowTop, colW, "Ignore Knocked", &fAimbot[3].on);
-            FeatureRow(min.x + colW + gap, rowTop + 50, colW, "Fire Check", &fAimbot[4].on);
-            SliderRow(min.x + colW + gap, rowTop + 100, colW, "Aims FOV Range Size", &fov_val, 40, 600, "px");
-            SliderRow(min.x + colW + gap, rowTop + 168, colW, "Circle Smoothness", &smooth, 0.0f, 1.0f);
-            ImGui::SetCursorScreenPos({min.x, rowTop + 168});
-            ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(138, 18, 30, 235));
-            if (ImGui::Button("EXIT MENU", {colW, 38})) {
-                collapsed = true;
-                ApplyLayerGeometry();
-                CenterWindow();
-            }
-            ImGui::PopStyleColor();
-            break;
+    Card(dl, {min.x, min.y}, {max.x, min.y + 300});
+    ColTitle(min.x + 18, min.y + 16, g_tab == 0 ? "Visual" : "Aimbot");
+
+    const float rowTop = min.y + 56;
+    if (g_tab == 0) {
+        for (int i = 0; i < (int)(sizeof(fVisual)/sizeof(Feat)); ++i) {
+            int col = i < 5 ? 0 : 1, row = i < 5 ? i : i - 5;
+            FeatureRow(min.x + 18 + col * (colW + gap), rowTop + row * 44.0f, colW - 8,
+                       fVisual[i].name, &fVisual[i].on);
+        }
+    } else {
+        FeatureRow(min.x + 18, rowTop, colW - 8, "Aimbot", &fAimbot[0].on);
+        FeatureRow(min.x + 18, rowTop + 44, colW - 8, "Aim Silent", &fAimbot[1].on);
+        FeatureRow(min.x + 18, rowTop + 88, colW - 8, "Silent Mode", &fAimbot[2].on);
+        FeatureRow(min.x + 18 + colW + gap, rowTop, colW - 8, "Ignore Knocked", &fAimbot[3].on);
+        FeatureRow(min.x + 18 + colW + gap, rowTop + 44, colW - 8, "Fire Check", &fAimbot[4].on);
+        SliderRow(min.x + 18 + colW + gap, rowTop + 92, colW - 8, "FOV Range", &fov_val, 40, 600, "px");
     }
+
+    Card(dl, {min.x, min.y + 312}, {max.x, min.y + 396});
+    ColTitle(min.x + 18, min.y + 328, "Screen Capture");
+    ImGui::SetCursorScreenPos({min.x + 18, min.y + 358});
+    ImGui::InvisibleButton("##shot", {colW - 8, 34});
+    TealButton(min.x + 18, min.y + 358, colW - 8, 34, "Screenshot");
+    ImGui::SetCursorScreenPos({min.x + 18 + colW + gap, min.y + 358});
+    ImGui::InvisibleButton("##rec", {colW - 8, 34});
+    TealButton(min.x + 18 + colW + gap, min.y + 358, colW - 8, 34, "Record");
+
+    ImGui::SetCursorScreenPos({min.x, min.y + 406});
+    ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(120, 24, 30, 230));
+    if (ImGui::Button("EXIT", {110, 32})) {
+        collapsed = true;
+        ApplyLayerGeometry();
+        CenterWindow();
+    }
+    ImGui::PopStyleColor();
 }
 }
 
@@ -470,11 +491,11 @@ void Layout_tick_UI(bool *running) {
     const float sbx0 = gmin.x + 14, sbx1 = gmin.x + 210;
     dl->AddRectFilled({sbx0, gmin.y + 14}, {sbx1, gmax.y - 14}, IM_COL32(10, 15, 17, 190), 12.0f);
     dl->AddRect({sbx0, gmin.y + 14}, {sbx1, gmax.y - 14}, IM_COL32(255, 255, 255, 26), 12.0f, 0, 1.0f);
-    dl->AddCircleFilled({sbx0 + 30, gmin.y + 46}, 17.0f, IM_COL32(96, 208, 190, 220));
-    dl->AddCircleFilled({sbx0 + 30, gmin.y + 40}, 6.0f, IM_COL32(10, 16, 18, 230));
-    dl->AddRectFilled({sbx0 + 24, gmin.y + 52}, {sbx0 + 36, gmin.y + 58}, IM_COL32(10, 16, 18, 230), 4.0f);
-    dl->AddText({sbx0 + 54, gmin.y + 34}, C_TXT, "TYCOON");
-    dl->AddText({sbx0 + 54, gmin.y + 62}, C_RED, "v1.0.0");
+    dl->AddRectFilled({sbx0 + 12, gmin.y + 22}, {sbx0 + 46, gmin.y + 56}, IM_COL32(96, 208, 190, 210), 9.0f);
+    dl->AddCircleFilled({sbx0 + 29, gmin.y + 38}, 6.5f, IM_COL32(10, 16, 18, 235));
+    dl->AddRectFilled({sbx0 + 23, gmin.y + 46}, {sbx0 + 35, gmin.y + 51}, IM_COL32(10, 16, 18, 235), 3.0f);
+    dl->AddText({sbx0 + 56, gmin.y + 26}, C_TXT, "TYCOON");
+    dl->AddText(f, 16.0f, {sbx0 + 56, gmin.y + 52}, IM_COL32(150, 160, 166, 255), "v1.0.0");
 
     ImFont *f = ImGui::GetIO().FontDefault;
     for (int i = 0; i < 2; ++i) {
@@ -527,7 +548,21 @@ void Layout_tick_UI(bool *running) {
     dl->AddLine({xc.x+6,xc.y-6},{xc.x-6,xc.y+6},C_TXT,2);
     if(ImGui::IsItemClicked()) { collapsed=true; ApplyLayerGeometry(); CenterWindow(); }
 
-    DrawTabContent(dl, {sbx1 + 14, gmin.y + 60}, {gmax.x - 16, gmax.y - 16});
+    dl->AddText({sbx1 + 16, gmin.y + 14}, C_TXT, kTabNames[g_tab]);
+    ImGui::SetCursorScreenPos({gmax.x - 156, gmin.y + 12});
+    ImGui::InvisibleButton("##light", {74, 30});
+    ImVec2 lp = ImGui::GetItemRectMin(), lq = ImGui::GetItemRectMax();
+    dl->AddRectFilled(lp, lq, IM_COL32(255, 255, 255, 26), 8.0f);
+    dl->AddRect(lp, lq, IM_COL32(255, 255, 255, 70), 8.0f, 0, 1.0f);
+    dl->AddText({lp.x + 16, lp.y + 4}, C_TXT, "Light");
+    dl->AddRectFilled({gmax.x - 74, gmin.y + 16}, {gmax.x - 34, gmin.y + 38},
+                      IM_COL32(255, 255, 255, 22), 7.0f);
+    dl->AddLine({gmax.x - 64, gmin.y + 27}, {gmax.x - 44, gmin.y + 27}, C_TXT, 2.0f);
+    ImGui::SetCursorScreenPos({gmax.x - 74, gmin.y + 16});
+    ImGui::InvisibleButton("##min", {40, 22});
+    if (ImGui::IsItemClicked()) { collapsed = true; ApplyLayerGeometry(); CenterWindow(); }
+
+    DrawTabContent(dl, {sbx1 + 14, gmin.y + 52}, {gmax.x - 16, gmax.y - 16});
 
     ImGui::End();
 
