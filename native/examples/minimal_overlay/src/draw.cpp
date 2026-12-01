@@ -128,7 +128,8 @@ void SliderRow(float x, float y, float w, const char *label, float *v, float lo,
     ImGui::TextUnformatted(label);
     char buf[24];
     std::snprintf(buf, sizeof(buf), unit ? "%.1f px" : "%.2f", *v);
-    ImGui::SameLine(w - 64);
+    ImGui::SameLine();
+    ImGui::SetCursorScreenPos({x + w - 66, y + 4});
     ImGui::PushStyleColor(ImGuiCol_Text, C_TXT_DIM);
     ImGui::TextUnformatted(buf);
     ImGui::PopStyleColor();
@@ -443,13 +444,13 @@ void Layout_tick_UI(bool *running) {
         const char *big = "TYCOON THE DRAGON";
         float bs = 100.0f;
         ImVec2 bt = bf->CalcTextSizeA(bs, 10000.0f, 0.0f, big);
-        bs *= (kBaseWidth + 30.0f) / std::max(1.0f, bt.x);
+        bs *= (kBaseWidth + 140.0f) / std::max(1.0f, bt.x);
         bt = bf->CalcTextSizeA(bs, 10000.0f, 0.0f, big);
-        float ty = glass_min.y + kBaseHeight * 0.52f;
-        float tx = glass_min.x + (kBaseWidth - bt.x) * .5f;
-        dl->AddText(bf, bs, {tx + 2, ty + 2}, IM_COL32(90, 8, 16, 150), big);
-        dl->AddText(bf, bs, {tx, ty}, IM_COL32(206, 16, 30, 235), big);
-        dl->AddText(bf, bs, {tx + 1.5f, ty}, IM_COL32(232, 32, 52, 120), big);
+        float ty = glass_min.y + kBaseHeight * 0.58f;
+        float tx = glass_min.x + (kBaseWidth - bt.x) * .5f - 18.0f;
+        dl->AddText(bf, bs, {tx + 3, ty + 3}, IM_COL32(120, 6, 14, 170), big);
+        dl->AddText(bf, bs, {tx, ty}, IM_COL32(224, 22, 34, 245), big);
+        dl->AddText(bf, bs, {tx + 1.5f, ty}, IM_COL32(255, 70, 80, 130), big);
     }
 
     ImGui::SetCursorPos({kSideMargin + 6, kTopMargin + 6});
