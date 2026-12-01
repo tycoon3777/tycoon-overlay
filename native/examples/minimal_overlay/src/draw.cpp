@@ -528,8 +528,8 @@ void Layout_tick_UI(bool *running) {
     ImGui::End();
 
     const float sc = layer_scale;
-    My_Vector2 gp(surface_screen_x + kSideMargin * sc, surface_screen_y + kTopMargin * sc);
-    My_Vector2 gs(kBaseWidth * sc, kBaseHeight * sc);
+    My_Vector2 gp(surface_screen_x, surface_screen_y);
+    My_Vector2 gs(kProducerWidth * sc, (float)LogicalLayerHeight() * sc);
     Touch::SetTouchObstacle(&gp, &gs, 1);
     Touch::SetTouchCircles(nullptr, nullptr, 0);
 }
