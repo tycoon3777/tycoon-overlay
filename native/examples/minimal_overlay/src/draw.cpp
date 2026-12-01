@@ -177,12 +177,12 @@ void DrawDragon(ImDrawList *dl, ImVec2 min, ImVec2 max) {
 
     ImVec2 body[sizeof(kBody)/sizeof(Pt)];
     for (int i = 0; i < (int)(sizeof(kBody)/sizeof(Pt)); ++i) body[i] = X(kBody[i], i);
-    dl->AddPolyline(body, (int)(sizeof(kBody)/sizeof(Pt)), IM_COL32(232, 32, 52, 55), 0, 6.0f);
-    dl->AddPolyline(body, (int)(sizeof(kBody)/sizeof(Pt)), IM_COL32(255, 235, 235, 150), 0, 1.3f);
+    dl->AddPolyline(body, (int)(sizeof(kBody)/sizeof(Pt)), IM_COL32(232, 32, 52, 35), 0, 6.0f);
+    dl->AddPolyline(body, (int)(sizeof(kBody)/sizeof(Pt)), IM_COL32(255, 235, 235, 105), 0, 1.3f);
 
     ImVec2 head[sizeof(kHead)/sizeof(Pt)];
     for (int i = 0; i < (int)(sizeof(kHead)/sizeof(Pt)); ++i) head[i] = X(kHead[i], 30 + i);
-    dl->AddPolyline(head, (int)(sizeof(kHead)/sizeof(Pt)), IM_COL32(255, 235, 235, 165), 0, 1.3f);
+    dl->AddPolyline(head, (int)(sizeof(kHead)/sizeof(Pt)), IM_COL32(255, 235, 235, 120), 0, 1.3f);
     dl->AddLine(head[0], {head[0].x - 22, head[0].y - 30}, IM_COL32(255, 235, 235, 130), 1.2f);
     dl->AddLine(head[2], {head[2].x + 22, head[2].y - 30}, IM_COL32(255, 235, 235, 130), 1.2f);
     dl->AddLine(head[0], {head[0].x - 34, head[0].y - 8}, IM_COL32(232, 32, 52, 120), 1.0f);
@@ -198,12 +198,12 @@ void DrawDragon(ImDrawList *dl, ImVec2 min, ImVec2 max) {
             ImVec2 tip = X(rp, 50 + i);
             ImVec2 root = X(i == 0 ? Pt{0.500f, 0.265f} : Pt{0.470f, 0.290f}, 80 + i);
             ImVec2 ctl((root.x + tip.x) * .5f, (root.y + tip.y) * .5f - 18.0f);
-            dl->AddBezierQuadratic(root, ctl, tip, IM_COL32(255, 235, 235, 125), 1.25f);
+            dl->AddBezierQuadratic(root, ctl, tip, IM_COL32(255, 235, 235, 85), 1.25f);
             dl->AddLine(root, tip, IM_COL32(232, 32, 52, 40), 1.0f);
             if (i) {
                 ImVec2 mid((prev.x + tip.x) * .5f, (prev.y + tip.y) * .5f + 14.0f);
-                dl->AddLine(prev, mid, IM_COL32(232, 32, 52, 95), 1.0f);
-                dl->AddLine(mid, tip, IM_COL32(232, 32, 52, 95), 1.0f);
+                dl->AddLine(prev, mid, IM_COL32(232, 32, 52, 70), 1.0f);
+                dl->AddLine(mid, tip, IM_COL32(232, 32, 52, 70), 1.0f);
             }
             prev = tip;
         }
@@ -270,7 +270,7 @@ void SectionTitle(const char *t) {
 }
 
 void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
-    dl->AddRectFilled(min, max, IM_COL32(11, 12, 16, 210), 10.0f);
+    dl->AddRectFilled(min, max, IM_COL32(9, 10, 14, 238), 10.0f);
     dl->AddRect(min, max, IM_COL32(255, 255, 255, 20), 10.0f, 0, 1.0f);
     ImGui::SetCursorScreenPos({min.x + 22, min.y + 14});
     ImGui::BeginChild("##tabbody", {max.x - min.x - 44, max.y - min.y - 28},
@@ -278,7 +278,7 @@ void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
     ImGui::PushStyleColor(ImGuiCol_Text, C_TXT);
     ImGui::TextUnformatted(kTabNames[g_tab]);
     ImGui::PopStyleColor();
-    ImGui::SameLine(ImGui::GetContentRegionAvail().x - 2);
+    ImGui::SameLine(kBaseWidth - 48 - 62);
     ImGui::PushStyleColor(ImGuiCol_Text, C_RED);
     ImGui::Text("%d ON", ActiveCount());
     ImGui::PopStyleColor();
@@ -423,8 +423,8 @@ void Layout_tick_UI(bool *running) {
         const char *big = "TYCOON";
         float bs = 118.0f;
         ImVec2 bt = bf->CalcTextSizeA(bs, 10000.0f, 0.0f, big);
-        dl->AddText(bf, bs, {glass_min.x + (kBaseWidth - bt.x) * .5f, glass_min.y + 250.0f},
-                    IM_COL32(232, 32, 52, 92), big);
+        dl->AddText(bf, bs, {glass_min.x + (kBaseWidth - bt.x) * .5f, glass_min.y + 300.0f},
+                    IM_COL32(232, 32, 52, 58), big);
         const char *sub = "T H E   S T R E A M E R";
         ImVec2 st = ImGui::CalcTextSize(sub);
         dl->AddText({glass_min.x + (kBaseWidth - st.x) * .5f, glass_min.y + 390.0f},
