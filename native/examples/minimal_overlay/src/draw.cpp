@@ -158,73 +158,62 @@ void CornerBrackets(ImDrawList *dl, ImVec2 a, ImVec2 b) {
         dl->AddText(f, 15.0f, {a.x + 4, a.y + 60 + i * 54}, IM_COL32(255, 255, 255, 90), "\xBB");
 }
 
-struct Pt { float x, y; };
-
-const Pt kTipR[] = {
-    {0.700f,0.860f},{0.780f,0.720f},{0.860f,0.580f},{0.920f,0.440f},
-    {0.960f,0.300f},{0.970f,0.180f},{0.940f,0.080f},{0.860f,0.030f},{0.760f,0.020f},
-};
-const Pt kSpine[] = {
-    {0.500f,0.180f},{0.500f,0.280f},{0.500f,0.390f},{0.500f,0.500f},
-    {0.500f,0.610f},{0.500f,0.720f},{0.498f,0.830f},{0.492f,0.940f},
-};
-const Pt kHead[] = {
-    {0.462f,0.140f},{0.500f,0.100f},{0.538f,0.140f},{0.522f,0.192f},{0.478f,0.192f},
-};
-
 void DrawDragon(ImDrawList *dl, ImVec2 min, ImVec2 max) {
     const float t = std::chrono::duration<float>(Clock::now() - t0).count();
     const float w = max.x - min.x, h = max.y - min.y;
-    const float br = 1.0f + std::sin(t * 0.45f) * 0.018f;
-    const float drift = std::sin(t * 0.2f) * 11.0f;
+    const float br = 1.0f + std::sin(t * 0.45f) * 0.016f;
+    const float drift = std::sin(t * 0.2f) * 10.0f;
     auto X = [&](float px, float py, int i) {
-        float wob = std::sin(t * 0.65f + i * 0.4f) * 2.6f;
+        float wob = std::sin(t * 0.6f + i * 0.33f) * 2.4f;
         return ImVec2(min.x + (0.5f + (px - 0.5f) * br) * w + drift, min.y + py * h + wob);
     };
 
-    const int nt = (int)(sizeof(kTipR)/sizeof(Pt));
-    for (int side = 0; side < 2; ++side) {
-        float ox = side ? 0.615f : 0.385f;
-        ImVec2 o = X(ox, 0.965f, side * 50);
-        for (int i = 0; i < nt; ++i) {
-            float tx = side ? kTipR[i].x : 1.0f - kTipR[i].x;
-            ImVec2 tip = X(tx, kTipR[i].y, side * 60 + i);
-            ImVec2 c1((o.x + tip.x) * .5f + (side ? 22.0f : -22.0f), (o.y + tip.y) * .5f);
-            ImVec2 c2(tip.x + (side ? 14.0f : -14.0f), tip.y + 34.0f);
-            dl->AddBezierCubic(o, c1, c2, tip, IM_COL32(232, 32, 52, 40), 1.6f);
-            dl->AddBezierCubic(o, c1, c2, tip, IM_COL32(255, 236, 236, 78), 1.0f);
-            if (i) {
-                float px = side ? kTipR[i-1].x : 1.0f - kTipR[i-1].x;
-                ImVec2 prev = X(px, kTipR[i-1].y, side * 60 + i - 1);
-                ImVec2 mid((prev.x + tip.x) * .5f, (prev.y + tip.y) * .5f + 26.0f);
-                dl->AddLine(prev, mid, IM_COL32(232, 32, 52, 46), 1.0f);
-                dl->AddLine(mid, tip, IM_COL32(232, 32, 52, 46), 1.0f);
-            }
+    const int N = 26;
+    ImVec2 spine[27], tipL[27], tipR[27];
+    for (int i = 0; i <= N; ++i) {
+        const float u = i / (float)N;
+        const float sx = 0.615f + 0.085f * std::sin(u * 4.2f) - 0.055f * u;
+        const float sy = 0.975f - u * 0.845f;
+        spine[i] = X(sx, sy, i);
+        const float len = 0.42f * std::pow(std::sin(3.14159f * std::min(1.0f, u * 1.12f)), 0.72f);
+        tipL[i] = X(sx - len * (0.62f + 0.38f * u), sy - len * (0.42f + 0.28f * u), i + 40);
+        tipR[i] = X(sx + len * (0.98f - 0.26f * u), sy - len * (0.34f + 0.30f * u), i + 80);
+    }
+
+    for (int i = 0; i <= N; ++i) {
+        ImVec2 cL((spine[i].x + tipL[i].x) * .5f - 10.0f, (spine[i].y + tipL[i].y) * .5f - 22.0f);
+        ImVec2 cR((spine[i].x + tipR[i].x) * .5f + 10.0f, (spine[i].y + tipR[i].y) * .5f - 22.0f);
+        dl->AddBezierQuadratic(spine[i], cL, tipL[i], IM_COL32(232, 32, 52, 46), 1.0f);
+        dl->AddBezierQuadratic(spine[i], cR, tipR[i], IM_COL32(232, 32, 52, 46), 1.0f);
+        dl->AddBezierQuadratic(spine[i], cL, tipL[i], IM_COL32(255, 236, 236, 72), 0.9f);
+        dl->AddBezierQuadratic(spine[i], cR, tipR[i], IM_COL32(255, 236, 236, 72), 0.9f);
+        if (i < N) {
+            dl->AddLine(tipL[i], tipL[i + 1], IM_COL32(255, 236, 236, 48), 0.9f);
+            dl->AddLine(tipR[i], tipR[i + 1], IM_COL32(255, 236, 236, 48), 0.9f);
         }
     }
 
-    ImVec2 sp[sizeof(kSpine)/sizeof(Pt)];
-    for (int i = 0; i < (int)(sizeof(kSpine)/sizeof(Pt)); ++i) sp[i] = X(kSpine[i].x, kSpine[i].y, i);
-    dl->AddPolyline(sp, (int)(sizeof(kSpine)/sizeof(Pt)), IM_COL32(232, 32, 52, 45), 0, 6.0f);
-    dl->AddPolyline(sp, (int)(sizeof(kSpine)/sizeof(Pt)), IM_COL32(255, 240, 240, 155), 0, 1.5f);
-    for (int i = 1; i < (int)(sizeof(kSpine)/sizeof(Pt)) - 1; ++i) {
-        ImVec2 d(sp[i + 1].x - sp[i - 1].x, sp[i + 1].y - sp[i - 1].y);
-        float len = std::sqrt(d.x * d.x + d.y * d.y) + 0.001f;
-        float nx = -d.y / len, ny = d.x / len;
-        float sz = 16.0f - i * 1.3f;
-        if (sz < 4.0f) sz = 4.0f;
-        dl->AddLine(sp[i], {sp[i].x + nx * sz, sp[i].y + ny * sz}, IM_COL32(232, 32, 52, 120), 1.2f);
-        dl->AddLine(sp[i], {sp[i].x - nx * sz, sp[i].y - ny * sz}, IM_COL32(232, 32, 52, 120), 1.2f);
-    }
+    dl->AddPolyline(spine, N + 1, IM_COL32(232, 32, 52, 42), 0, 7.0f);
+    dl->AddPolyline(spine, N + 1, IM_COL32(255, 242, 242, 165), 0, 1.6f);
 
-    ImVec2 hd[sizeof(kHead)/sizeof(Pt)];
-    for (int i = 0; i < (int)(sizeof(kHead)/sizeof(Pt)); ++i) hd[i] = X(kHead[i].x, kHead[i].y, 90 + i);
-    dl->AddPolyline(hd, (int)(sizeof(kHead)/sizeof(Pt)), IM_COL32(255, 240, 240, 160), 0, 1.5f);
-    dl->AddLine(hd[0], {hd[0].x - 24, hd[0].y - 30}, IM_COL32(255, 240, 240, 130), 1.3f);
-    dl->AddLine(hd[2], {hd[2].x + 24, hd[2].y - 30}, IM_COL32(255, 240, 240, 130), 1.3f);
-    dl->AddLine(hd[0], {hd[0].x - 36, hd[0].y - 6}, IM_COL32(232, 32, 52, 110), 1.0f);
-    dl->AddLine(hd[2], {hd[2].x + 36, hd[2].y - 6}, IM_COL32(232, 32, 52, 110), 1.0f);
-    dl->AddCircleFilled({hd[1].x, hd[1].y + 20}, 2.6f, IM_COL32(232, 32, 52, 230));
+    // tail curl at base
+    ImVec2 tl0 = X(0.615f, 0.975f, 120);
+    dl->AddBezierCubic(tl0, X(0.560f, 1.010f, 121), X(0.500f, 0.960f, 122),
+                       X(0.548f, 0.920f, 123), IM_COL32(255, 242, 242, 120), 1.3f);
+
+    // skull
+    ImVec2 hd = spine[N];
+    ImVec2 hp[6] = {
+        {hd.x - 17, hd.y + 6}, {hd.x - 12, hd.y - 12}, {hd.x, hd.y - 20},
+        {hd.x + 12, hd.y - 12}, {hd.x + 17, hd.y + 6}, {hd.x, hd.y + 14},
+    };
+    dl->AddPolyline(hp, 6, IM_COL32(255, 242, 242, 170), 0, 1.4f);
+    dl->AddLine(hd, {hd.x - 6, hd.y + 26}, IM_COL32(255, 242, 242, 150), 1.3f);
+    dl->AddLine(hd, {hd.x + 6, hd.y + 26}, IM_COL32(255, 242, 242, 150), 1.3f);
+    dl->AddLine({hd.x - 10, hd.y - 10}, {hd.x - 30, hd.y - 34}, IM_COL32(255, 242, 242, 130), 1.3f);
+    dl->AddLine({hd.x + 10, hd.y - 10}, {hd.x + 30, hd.y - 34}, IM_COL32(255, 242, 242, 130), 1.3f);
+    dl->AddCircleFilled({hd.x - 6, hd.y - 2}, 2.2f, IM_COL32(232, 32, 52, 235));
+    dl->AddCircleFilled({hd.x + 6, hd.y - 2}, 2.2f, IM_COL32(232, 32, 52, 235));
 }
 
 void DrawButterflies(ImDrawList *dl, ImVec2 a, ImVec2 b) {
