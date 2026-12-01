@@ -106,40 +106,39 @@ void Pill(ImDrawList *dl, ImVec2 p, float w, bool on) {
     dl->AddCircleFilled({kx, p.y + h * .5f}, h * .5f - 6, IM_COL32(255, 255, 255, 255));
 }
 
-void FeatureRow(const char *label, bool *v) {
-    ImVec2 p = ImGui::GetCursorScreenPos();
-    const float w = ImGui::GetContentRegionAvail().x;
-    ImGui::InvisibleButton(label, {w, kRowH});
+void FeatureRow(float x, float y, float w, const char *label, bool *v) {
+    ImGui::SetCursorScreenPos({x, y});
+    ImGui::InvisibleButton(label, {w, kRowH - 6});
     if (ImGui::IsItemClicked()) *v = !*v;
     ImDrawList *dl = ImGui::GetWindowDrawList();
     if (ImGui::IsItemHovered())
-        dl->AddRectFilled(p, {p.x + w, p.y + kRowH - 8}, IM_COL32(255, 255, 255, 10), 6.0f);
-    dl->AddText({p.x + 4, p.y + 12}, *v ? C_TXT : C_TXT_DIM, label);
-    Pill(dl, {p.x + w - 84, p.y + 11}, 52, *v);
-    dl->AddLine({p.x, p.y + kRowH - 4}, {p.x + w, p.y + kRowH - 4}, C_LINE, 1.0f);
-    ImGui::SetCursorScreenPos({p.x, p.y + kRowH});
+        dl->AddRectFilled({x, y}, {x + w, y + kRowH - 10}, IM_COL32(255, 255, 255, 12), 5.0f);
+    dl->AddText({x, y + 9}, *v ? C_TXT : C_TXT_DIM, label);
+    Pill(dl, {x + w - 50, y + 8}, 44, *v);
+    dl->AddLine({x, y + kRowH - 8}, {x + w, y + kRowH - 8}, C_LINE, 1.0f);
 }
 
-void SliderRow(const char *label, float *v, float lo, float hi) {
+void SliderRow(float x, float y, float w, const char *label, float *v, float lo, float hi) {
+    ImGui::SetCursorScreenPos({x, y + 6});
     ImGui::TextUnformatted(label);
-    ImGui::SameLine(ImGui::GetContentRegionAvail().x - 80);
     char buf[24];
     std::snprintf(buf, sizeof(buf), "%.2f", *v);
+    ImGui::SameLine(w - 60);
     ImGui::PushStyleColor(ImGuiCol_Text, C_RED);
     ImGui::TextUnformatted(buf);
     ImGui::PopStyleColor();
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(24, 26, 33, 255));
+    ImGui::SetCursorScreenPos({x, y + 38});
+    ImGui::SetNextItemWidth(w);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(24, 26, 33, 200));
     ImGui::PushStyleColor(ImGuiCol_SliderGrab, C_RED);
     ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, C_RED);
     ImGui::SliderFloat((std::string("##") + label).c_str(), v, lo, hi, "");
     ImGui::PopStyleColor(3);
-    ImGui::Spacing();
 }
 
 void CornerBrackets(ImDrawList *dl, ImVec2 a, ImVec2 b) {
     const float L = 22.0f;
-    ImU32 c = IM_COL32(232, 32, 52, 200);
+    ImU32 c = IM_COL32(232, 32, 52, 190);
     dl->AddLine(a, {a.x + L, a.y}, c, 2.0f);
     dl->AddLine(a, {a.x, a.y + L}, c, 2.0f);
     dl->AddLine({b.x - L, a.y}, {b.x, a.y}, c, 2.0f);
@@ -149,6 +148,7 @@ void CornerBrackets(ImDrawList *dl, ImVec2 a, ImVec2 b) {
     dl->AddLine({b.x - L, b.y}, {b.x, b.y}, c, 2.0f);
     dl->AddLine({b.x, b.y - L}, {b.x, b.y}, c, 2.0f);
 }
+
 struct Pt { float x, y; };
 
 const Pt kTipR[] = {
@@ -267,70 +267,85 @@ void SectionTitle(const char *t) {
     ImGui::Dummy({0, 24});
 }
 
+void ColTitle(float x, float y, const char *t) {
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    dl->AddText({x, y}, IM_COL32(232, 32, 52, 235), t);
+    dl->AddLine({x, y + 30}, {x + 74, y + 30}, IM_COL32(232, 32, 52, 120), 1.2f);
+}
+
 void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
-    dl->AddRectFilled(min, max, IM_COL32(8, 9, 13, 88), 10.0f);
-    dl->AddRect(min, max, IM_COL32(232, 32, 52, 60), 10.0f, 0, 1.0f);
-    ImGui::SetCursorScreenPos({min.x + 22, min.y + 14});
-    ImGui::BeginChild("##tabbody", {max.x - min.x - 44, max.y - min.y - 28},
-                      false, ImGuiWindowFlags_NoBackground);
-    ImGui::PushStyleColor(ImGuiCol_Text, C_TXT);
-    ImGui::TextUnformatted(kTabNames[g_tab]);
-    ImGui::PopStyleColor();
-    ImGui::SameLine(ImGui::GetContentRegionAvail().x - 64);
-    ImGui::PushStyleColor(ImGuiCol_Text, C_RED);
-    ImGui::Text("%d ON", ActiveCount());
-    ImGui::PopStyleColor();
-    ImGui::Dummy({0, 2});
-    ImGui::Separator();
+    dl->AddRectFilled(min, max, IM_COL32(6, 7, 10, 80), 8.0f);
+    dl->AddRect(min, max, IM_COL32(255, 255, 255, 26), 8.0f, 0, 1.0f);
+    const float gap = 24.0f;
+    const float colW = (max.x - min.x - gap) * 0.5f;
+    const float top = min.y + 14.0f;
+    const float rowTop = top + 44.0f;
 
     switch (g_tab) {
-        case 0: for (auto &f : fVisual) FeatureRow(f.name, &f.on); break;
-        case 1:
-            for (auto &f : fAimbot) FeatureRow(f.name, &f.on);
-            SectionTitle("TARGET BONE");
-            for (int i = 0; i < 4; ++i) {
-                if (i) ImGui::SameLine();
-                ImGui::PushStyleColor(ImGuiCol_Button, target_bone == i ? C_RED : IM_COL32(24,26,33,255));
-                ImGui::PushStyleColor(ImGuiCol_Text, target_bone == i ? IM_COL32(255,255,255,255) : C_TXT_DIM);
-                if (ImGui::Button(kBones[i], {104, 38})) target_bone = i;
-                ImGui::PopStyleColor(2);
+        case 0:
+            ColTitle(min.x, top, "ESP VISUALS");
+            ColTitle(min.x + colW + gap, top, "EXTRAS");
+            for (int i = 0; i < (int)(sizeof(fVisual)/sizeof(Feat)); ++i) {
+                int col = i < 5 ? 0 : 1, row = i < 5 ? i : i - 5;
+                FeatureRow(min.x + col * (colW + gap), rowTop + row * kRowH, colW,
+                           fVisual[i].name, &fVisual[i].on);
             }
-            ImGui::Spacing();
-            SliderRow("FOV Radius", &fov_val, 40, 600);
-            SliderRow("Range", &range_val, 20, 300);
+            break;
+        case 1:
+            ColTitle(min.x, top, "AIM ASSIST");
+            ColTitle(min.x + colW + gap, top, "AIM SETTINGS");
+            for (int i = 0; i < (int)(sizeof(fAimbot)/sizeof(Feat)); ++i)
+                FeatureRow(min.x, rowTop + i * kRowH, colW, fAimbot[i].name, &fAimbot[i].on);
+            for (int i = 0; i < 4; ++i) {
+                float bx = min.x + colW + gap + i * 0.0f;
+                ImGui::SetCursorScreenPos({min.x + colW + gap + (i % 2) * (colW * .5f),
+                                           rowTop + (i / 2) * 46.0f});
+                ImGui::PushStyleColor(ImGuiCol_Button, target_bone == i ? C_RED : IM_COL32(24,26,33,220));
+                ImGui::PushStyleColor(ImGuiCol_Text, target_bone == i ? IM_COL32(255,255,255,255) : C_TXT_DIM);
+                if (ImGui::Button(kBones[i], {colW * .5f - 4, 36})) target_bone = i;
+                ImGui::PopStyleColor(2);
+                (void)bx;
+            }
+            SliderRow(min.x + colW + gap, rowTop + 100.0f, colW, "FOV Radius", &fov_val, 40, 600);
+            SliderRow(min.x + colW + gap, rowTop + 170.0f, colW, "Range", &range_val, 20, 300);
             break;
         case 2:
-            SliderRow("Sensi X", &sensi_x, 0.1f, 5.0f);
-            SliderRow("Sensi Y", &sensi_y, 0.1f, 5.0f);
-            SliderRow("Smoothness", &smooth, 0.0f, 1.0f);
-            SliderRow("Jitter", &jitter, 0.0f, 1.0f);
+            ColTitle(min.x, top, "SENSITIVITY");
+            SliderRow(min.x, rowTop, colW, "Sensi X", &sensi_x, 0.1f, 5.0f);
+            SliderRow(min.x, rowTop + 70, colW, "Sensi Y", &sensi_y, 0.1f, 5.0f);
+            SliderRow(min.x + colW + gap, rowTop, colW, "Smoothness", &smooth, 0.0f, 1.0f);
+            SliderRow(min.x + colW + gap, rowTop + 70, colW, "Jitter", &jitter, 0.0f, 1.0f);
             break;
         case 3:
-            SliderRow("Joystick Speed", &joy_speed, 0.5f, 4.0f);
-            FeatureRow("Auto Fire", &auto_fire);
-            FeatureRow("Unlock 144 FPS", &fps144);
-            ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(24,26,33,255));
-            if (ImGui::Button("RESET GUEST", {ImGui::GetContentRegionAvail().x, 42})) {}
+            ColTitle(min.x, top, "MEMORY");
+            SliderRow(min.x, rowTop, colW, "Joystick Speed", &joy_speed, 0.5f, 4.0f);
+            FeatureRow(min.x, rowTop + 70, colW, "Auto Fire", &auto_fire);
+            FeatureRow(min.x, rowTop + 70 + kRowH, colW, "Unlock 144 FPS", &fps144);
+            ImGui::SetCursorScreenPos({min.x + colW + gap, rowTop});
+            ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(24,26,33,220));
+            if (ImGui::Button("RESET GUEST", {colW, 40})) {}
             ImGui::PopStyleColor();
             break;
         default:
-            ImGui::PushStyleColor(ImGuiCol_Text, C_RED);
-            ImGui::TextUnformatted("TYCOON STREAMER  v1.0");
+            ColTitle(min.x, top, "LICENSE");
+            ImGui::SetCursorScreenPos({min.x, rowTop});
+            ImGui::PushStyleColor(ImGuiCol_Text, C_TXT_DIM);
+            ImGui::TextUnformatted("Seller   @tycoon3777");
+            ImGui::TextUnformatted("Key      TYC-XXXX-XXXX-XXXX");
+            ImGui::TextUnformatted("Expiry   LIFETIME");
             ImGui::PopStyleColor();
-            ImGui::TextUnformatted("Seller: @tycoon3777");
-            ImGui::TextUnformatted("Key: TYC-XXXX-XXXX-XXXX");
-            ImGui::TextUnformatted("Expiry: LIFETIME");
-            SectionTitle("MENU BUTTON");
+            ColTitle(min.x + colW + gap, top, "MENU BUTTON");
             for (int i = 0; i < 4; ++i) {
-                if (i) ImGui::SameLine();
-                ImGui::PushStyleColor(ImGuiCol_Button, menu_btn == i ? C_RED : IM_COL32(24,26,33,255));
+                ImGui::SetCursorScreenPos({min.x + colW + gap + (i % 2) * (colW * .5f),
+                                           rowTop + (i / 2) * 44.0f});
+                ImGui::PushStyleColor(ImGuiCol_Button, menu_btn == i ? C_RED : IM_COL32(24,26,33,220));
                 ImGui::PushStyleColor(ImGuiCol_Text, menu_btn == i ? IM_COL32(255,255,255,255) : C_TXT_DIM);
-                if (ImGui::Button(kMenuBtn[i], {104, 38})) menu_btn = i;
+                if (ImGui::Button(kMenuBtn[i], {colW * .5f - 4, 36})) menu_btn = i;
                 ImGui::PopStyleColor(2);
             }
-            ImGui::Spacing();
-            ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(140, 18, 30, 255));
-            if (ImGui::Button("EXIT MENU", {ImGui::GetContentRegionAvail().x, 44})) {
+            ImGui::SetCursorScreenPos({min.x + colW + gap, rowTop + 96.0f});
+            ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(138, 18, 30, 235));
+            if (ImGui::Button("EXIT MENU", {colW, 42})) {
                 FILE *f = fopen("/data/local/tmp/tyc_hidden", "w");
                 if (f) fclose(f);
                 collapsed = true;
@@ -339,7 +354,6 @@ void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
             ImGui::PopStyleColor();
             break;
     }
-    ImGui::EndChild();
 }
 }
 
@@ -423,11 +437,11 @@ void Layout_tick_UI(bool *running) {
         ImVec2 bt = bf->CalcTextSizeA(bs, 10000.0f, 0.0f, big);
         bs *= (kBaseWidth - 56.0f) / std::max(1.0f, bt.x);
         bt = bf->CalcTextSizeA(bs, 10000.0f, 0.0f, big);
-        float ty = glass_min.y + kBaseHeight * 0.34f;
+        float ty = glass_min.y + kBaseHeight * 0.50f;
         dl->AddText(bf, bs * 1.03f, {glass_min.x + (kBaseWidth - bt.x) * .5f + 4, ty + 4},
                     IM_COL32(110, 10, 20, 130), big);
         dl->AddText(bf, bs, {glass_min.x + (kBaseWidth - bt.x) * .5f, ty},
-                    IM_COL32(240, 32, 52, 242), big);
+                    IM_COL32(238, 30, 50, 210), big);
     }
 
     ImGui::SetCursorPos({kSideMargin + 6, kTopMargin + 6});
@@ -469,8 +483,8 @@ void Layout_tick_UI(bool *running) {
     if(!collapsed) {
         DrawTabRail(dl, {kSideMargin + 22, kTopMargin + kTitleHeight + 12},
                         {kSideMargin + 22 + kRailW, kTopMargin + kBaseHeight - 64});
-        DrawTabContent(dl, {kSideMargin + 420, kTopMargin + kTitleHeight + 12},
-                           {kSideMargin + kBaseWidth - 22, kTopMargin + kBaseHeight - 64});
+        DrawTabContent(dl, {kSideMargin + 150, kTopMargin + kTitleHeight + 12},
+                           {kSideMargin + kBaseWidth - 22, kTopMargin + kBaseHeight - 62});
 
         const float fy = kTopMargin + kBaseHeight - 50;
         dl->AddLine({kSideMargin + 22, fy}, {kSideMargin + kBaseWidth - 22, fy}, C_LINE, 1.0f);
