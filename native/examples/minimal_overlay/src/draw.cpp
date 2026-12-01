@@ -30,6 +30,11 @@ constexpr float kBottomMargin = 32.0f;
 constexpr float kProducerHeight = kTopMargin + kBaseHeight + kBottomMargin;
 constexpr float kMinScale = 0.56f;
 constexpr float kRailW = 132.0f;
+constexpr float kBarW = 132.0f;
+constexpr float kBarH = 14.0f;
+bool g_visible = true;
+bool *g_running_ptr = nullptr;
+Clock::time_point last_fg{};
 constexpr float kRowH = 52.0f;
 
 const ImU32 C_RED      = IM_COL32(232, 32, 52, 255);
@@ -89,7 +94,22 @@ int ActiveCount() {
 
 int LogicalLayerHeight() {
     return (int)std::lround(kTopMargin +
-        (collapsed ? kTitleHeight : kBaseHeight + kBottomMargin));
+        (collapsed ? kBarH + kBottomMargin : kBaseHeight + kBottomMargin));
+}
+void CenterWindow() {
+    surface_screen_x = (abs_ScreenX - native_window_screen_x) * .5f;
+    surface_screen_y = collapsed ? abs_ScreenY - native_window_screen_y - 40.0f
+                                 : (abs_ScreenY - native_window_screen_y) * .5f;
+    android::ANativeWindowCreator::SetPosition(window, surface_screen_x, surface_screen_y);
+}
+bool GameFocused() {
+    FILE *p = popen("dumpsys window 2>/dev/null | grep -m1 mCurrentFocus", "r");
+    if (!p) return true;
+    char buf[400];
+    buf[0] = 0;
+    if (!fgets(buf, sizeof(buf), p)) buf[0] = 0;
+    pclose(p);
+    return std::strstr(buf, "freefiremax") || std::strstr(buf, "freefireth");
 }
 void ApplyLayerGeometry() {
     const int crop_h = LogicalLayerHeight();
@@ -347,8 +367,7 @@ void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
             if (ImGui::Button("EXIT MENU", {colW, 40})) {
                 FILE *f = fopen("/data/local/tmp/tyc_hidden", "w");
                 if (f) fclose(f);
-                collapsed = true;
-                ApplyLayerGeometry();
+                if (g_running_ptr) *g_running_ptr = false;
             }
             ImGui::PopStyleColor();
             break;
@@ -406,19 +425,52 @@ void drawBegin() {
 }
 
 void Layout_tick_UI(bool *running) {
+    g_running_ptr = running;
+    const auto now = Clock::now();
+    if (last_fg == Clock::time_point{} || now - last_fg > std::chrono::milliseconds(1500)) {
+        last_fg = now;
+        bool fg = GameFocused();
+        if (fg != g_visible) {
+            g_visible = fg;
+            if (fg) CenterWindow();
+            else android::ANativeWindowCreator::SetPosition(window, -4000.0f, -4000.0f);
+        }
+    }
+
     ImGui::SetNextWindowPos({0, 0}, ImGuiCond_Always);
     ImGui::SetNextWindowSize({kProducerWidth, (float)LogicalLayerHeight()}, ImGuiCond_Always);
     ImGui::Begin("##overlay_host", nullptr,
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
         ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings);
-
     ImDrawList *dl = ImGui::GetWindowDrawList();
-    const float glass_h = collapsed ? kTitleHeight : kBaseHeight;
-    const ImVec2 glass_min(kSideMargin, kTopMargin);
-    const ImVec2 glass_max(kSideMargin + kBaseWidth, kTopMargin + glass_h);
 
-    dl->AddRectFilled(glass_min, glass_max, C_GLASS, 8.0f);
+    if (collapsed) {
+        const float bx = kSideMargin + (kBaseWidth - kBarW) * .5f;
+        ImGui::SetCursorPos({bx - 44, kTopMargin - 24});
+        ImGui::InvisibleButton("##bar", {kBarW + 88, kBarH + 46});
+        if (ImGui::IsItemClicked()) {
+            collapsed = false;
+            ApplyLayerGeometry();
+            CenterWindow();
+        }
+        dl->AddRectFilled({bx, kTopMargin}, {bx + kBarW, kTopMargin + kBarH},
+                          IM_COL32(255, 255, 255, 210), kBarH * .5f);
+        dl->AddRect({bx, kTopMargin}, {bx + kBarW, kTopMargin + kBarH},
+                    IM_COL32(255, 255, 255, 90), kBarH * .5f, 0, 1.0f);
+        ImGui::End();
+        My_Vector2 bp(surface_screen_x + (kSideMargin - 44) * layer_scale,
+                      surface_screen_y + (kTopMargin - 24) * layer_scale);
+        My_Vector2 bs((kBarW + 88) * layer_scale, (kBarH + 46) * layer_scale);
+        Touch::SetTouchObstacle(&bp, &bs, 1);
+        Touch::SetTouchCircles(nullptr, nullptr, 0);
+        return;
+    }
+
+    const ImVec2 glass_min(kSideMargin, kTopMargin);
+    const ImVec2 glass_max(kSideMargin + kBaseWidth, kTopMargin + kBaseHeight);
+
+    dl->AddRectFilled(glass_min, glass_max, C_GLASS, 9.0f);
     dl->AddRect(glass_min, glass_max, IM_COL32(255, 255, 255, 70), 9.0f, 0, 1.3f);
     CornerBrackets(dl, glass_min, glass_max);
     dl->AddLine({kSideMargin + 14, kTopMargin + kTitleHeight},
@@ -426,8 +478,6 @@ void Layout_tick_UI(bool *running) {
 
     DrawDragon(dl, {glass_min.x + 6, glass_min.y + kTitleHeight + 6},
                     {glass_max.x - 6, glass_max.y + 34.0f});
-    DrawButterflies(dl, {glass_min.x + 10, glass_min.y + kTitleHeight + 10},
-                         {glass_max.x - 10, glass_max.y - 10});
 
     {
         ImFont *bf = ImGui::GetIO().FontDefault;
@@ -440,129 +490,65 @@ void Layout_tick_UI(bool *running) {
         float tx = glass_min.x + (kBaseWidth - bt.x) * .5f - 18.0f;
         dl->AddText(bf, bs, {tx + 3, ty + 3}, IM_COL32(120, 6, 14, 170), big);
         dl->AddText(bf, bs, {tx, ty}, IM_COL32(224, 22, 34, 245), big);
-        dl->AddText(bf, bs, {tx + 1.5f, ty}, IM_COL32(255, 70, 80, 130), big);
     }
 
+    dl->AddRectFilled({kSideMargin + 20, kTopMargin + 18}, {kSideMargin + 24, kTopMargin + 48}, C_RED, 1.0f);
+    dl->AddText({kSideMargin + 34, kTopMargin + 12}, C_TXT, "TYCOON");
+    dl->AddText({kSideMargin + 34, kTopMargin + 42}, IM_COL32(232, 32, 52, 255), "S T R E A M E R");
+
     ImGui::SetCursorPos({kSideMargin + 6, kTopMargin + 6});
-    ImGui::InvisibleButton("##drag", {kBaseWidth - 200, 64});
+    ImGui::InvisibleButton("##drag", {kBaseWidth - 200, 60});
     if (ImGui::IsItemActivated()) {
         dragging = true;
         drag_touch_start = {touch_x, touch_y};
         drag_surface_start = {surface_screen_x, surface_screen_y};
     }
     if (dragging && touch_down) {
-        surface_screen_x = std::clamp(
-            drag_surface_start.x + touch_x - drag_touch_start.x,
+        surface_screen_x = std::clamp(drag_surface_start.x + touch_x - drag_touch_start.x,
             0.0f, (float)std::max(0, abs_ScreenX-native_window_screen_x));
-        surface_screen_y = std::clamp(
-            drag_surface_start.y + touch_y - drag_touch_start.y,
+        surface_screen_y = std::clamp(drag_surface_start.y + touch_y - drag_touch_start.y,
             0.0f, (float)std::max(0, abs_ScreenY-native_window_screen_y));
         android::ANativeWindowCreator::SetPosition(window,surface_screen_x,surface_screen_y);
     }
     if (dragging && !touch_down) dragging = false;
 
-    ImGui::SetCursorPos({kSideMargin+kBaseWidth-146,kTopMargin+16});
-    ImGui::InvisibleButton("##collapse",{56,44});
+    ImGui::SetCursorPos({kSideMargin+kBaseWidth-146,kTopMargin+14});
+    ImGui::InvisibleButton("##collapse",{54,42});
     ImVec2 cmin=ImGui::GetItemRectMin(),cmax=ImGui::GetItemRectMax();
-    dl->AddRect(cmin,cmax,IM_COL32(232,32,52,120),7,0,1.2f);
+    dl->AddRect(cmin,cmax,IM_COL32(255,255,255,110),7,0,1.2f);
     ImVec2 cc((cmin.x+cmax.x)*.5f,(cmin.y+cmax.y)*.5f);
-    if(collapsed) dl->AddTriangleFilled({cc.x-9,cc.y-5},{cc.x+9,cc.y-5},{cc.x,cc.y+6},C_RED);
-    else dl->AddTriangleFilled({cc.x,cc.y-6},{cc.x-9,cc.y+5},{cc.x+9,cc.y+5},C_RED);
-    if(ImGui::IsItemClicked()) { collapsed=!collapsed; ApplyLayerGeometry(); }
+    dl->AddTriangleFilled({cc.x-9,cc.y-5},{cc.x+9,cc.y-5},{cc.x,cc.y+6},IM_COL32(255,255,255,220));
+    if(ImGui::IsItemClicked()) { collapsed=true; ApplyLayerGeometry(); CenterWindow(); }
 
-    ImGui::SetCursorPos({kSideMargin+kBaseWidth-84,kTopMargin+16});
-    ImGui::InvisibleButton("##close",{56,44});
+    ImGui::SetCursorPos({kSideMargin+kBaseWidth-84,kTopMargin+14});
+    ImGui::InvisibleButton("##close",{54,42});
     ImVec2 xmin=ImGui::GetItemRectMin(),xmax=ImGui::GetItemRectMax();
-    dl->AddRect(xmin,xmax,IM_COL32(232,32,52,120),7,0,1.2f);
+    dl->AddRect(xmin,xmax,IM_COL32(255,255,255,110),7,0,1.2f);
     ImVec2 xc((xmin.x+xmax.x)*.5f,(xmin.y+xmax.y)*.5f);
-    dl->AddLine({xc.x-7,xc.y-7},{xc.x+7,xc.y+7},C_RED,2);
-    dl->AddLine({xc.x+7,xc.y-7},{xc.x-7,xc.y+7},C_RED,2);
-    if(ImGui::IsItemClicked()) { collapsed=true; ApplyLayerGeometry(); }
+    dl->AddLine({xc.x-7,xc.y-7},{xc.x+7,xc.y+7},IM_COL32(255,255,255,220),2);
+    dl->AddLine({xc.x+7,xc.y-7},{xc.x-7,xc.y+7},IM_COL32(255,255,255,220),2);
+    if(ImGui::IsItemClicked()) { collapsed=true; ApplyLayerGeometry(); CenterWindow(); }
 
-    if(!collapsed) {
-        DrawTabRail(dl, {kSideMargin + 14, kTopMargin + kTitleHeight + 10},
-                        {kSideMargin + 14 + kRailW, kTopMargin + kBaseHeight - 54});
-        DrawTabContent(dl, {kSideMargin + 148, kTopMargin + kTitleHeight + 10},
-                           {kSideMargin + kBaseWidth - 18, kTopMargin + kBaseHeight - 54});
+    DrawTabRail(dl, {kSideMargin + 14, kTopMargin + kTitleHeight + 10},
+                    {kSideMargin + 14 + kRailW, kTopMargin + kBaseHeight - 54});
+    DrawTabContent(dl, {kSideMargin + 148, kTopMargin + kTitleHeight + 10},
+                       {kSideMargin + kBaseWidth - 18, kTopMargin + kBaseHeight - 54});
 
-        const float fy = kTopMargin + kBaseHeight - 50;
-        dl->AddLine({kSideMargin + 22, fy}, {kSideMargin + kBaseWidth - 22, fy}, C_LINE, 1.0f);
-        dl->AddCircleFilled({kSideMargin + 30, fy + 22}, 3.6f, IM_COL32(70, 220, 120, 255));
-        dl->AddText({kSideMargin + 42, fy + 10}, C_TXT_DIM, "STREAM PROOF");
-        dl->AddText({kSideMargin + 230, fy + 10}, C_TXT_DIM, "HWID  4A7F-9C21");
-        char fps[32];
-        std::snprintf(fps, sizeof(fps), "%d FPS", (int)ImGui::GetIO().Framerate);
-        ImVec2 fs = ImGui::CalcTextSize(fps);
-        dl->AddText({kSideMargin + kBaseWidth - 22 - fs.x, fy + 10}, C_RED, fps);
-
-        constexpr float hit=60;
-        const float corner_y=kTopMargin+kBaseHeight+2;
-        const ImVec2 left_center(kSideMargin-2,corner_y);
-        const ImVec2 right_center(kSideMargin+kBaseWidth+2,corner_y);
-        ImGui::SetCursorPos({left_center.x-hit*.5f,left_center.y-hit*.5f});
-        ImGui::InvisibleButton("##resize_left",{hit,hit});
-        bool left=ImGui::IsItemActivated();
-        dl->AddTriangleFilled({left_center.x-12,left_center.y+12},
-                              {left_center.x-12,left_center.y-12},
-                              {left_center.x+12,left_center.y+12},IM_COL32(232,32,52,200));
-        ImGui::SetCursorPos({right_center.x-hit*.5f,right_center.y-hit*.5f});
-        ImGui::InvisibleButton("##resize_right",{hit,hit});
-        bool right=ImGui::IsItemActivated();
-        dl->AddTriangleFilled({right_center.x+12,right_center.y+12},
-                              {right_center.x-12,right_center.y+12},
-                              {right_center.x+12,right_center.y-12},IM_COL32(232,32,52,200));
-
-        if(left||right){
-            resize_mode=left?ResizeMode::LeftBottom:ResizeMode::RightBottom;
-            resize_start_scale=layer_scale;
-            resize_touch_start_x=touch_x; resize_touch_start_y=touch_y;
-            resize_fixed_x=resize_mode==ResizeMode::LeftBottom
-                ?surface_screen_x+(kSideMargin+kBaseWidth)*layer_scale
-                :surface_screen_x+kSideMargin*layer_scale;
-            resize_fixed_y=surface_screen_y;
-        }
-        if(resize_mode!=ResizeMode::None&&touch_down){
-            float dx=touch_x-resize_touch_start_x,dy=touch_y-resize_touch_start_y;
-            float sign=resize_mode==ResizeMode::LeftBottom?-1.0f:1.0f;
-            float projected=((sign*dx)*kBaseWidth+dy*kBaseHeight)/
-                (kBaseWidth*kBaseWidth+kBaseHeight*kBaseHeight);
-            float maxx=abs_ScreenX/kProducerWidth;
-            float maxy=(abs_ScreenY-resize_fixed_y)/kProducerHeight;
-            layer_scale=std::clamp(resize_start_scale+projected,kMinScale,
-                std::max(kMinScale,std::min(maxx,maxy)));
-            if(resize_mode==ResizeMode::LeftBottom)
-                surface_screen_x=resize_fixed_x-(kSideMargin+kBaseWidth)*layer_scale;
-            else surface_screen_x=resize_fixed_x-kSideMargin*layer_scale;
-            surface_screen_x=std::clamp(surface_screen_x,0.0f,
-                (float)abs_ScreenX-kProducerWidth*layer_scale);
-            surface_screen_y=resize_fixed_y;
-            ApplyLayerGeometry();
-            android::ANativeWindowCreator::SetPosition(window,surface_screen_x,surface_screen_y);
-        }
-        if(resize_mode!=ResizeMode::None&&!touch_down) resize_mode=ResizeMode::None;
-    }
-
-    if(resize_mode!=ResizeMode::None){
-        char label[32];
-        std::snprintf(label,sizeof(label),"%d x %d",
-            (int)std::lround(kBaseWidth*layer_scale),(int)std::lround(kBaseHeight*layer_scale));
-        ImVec2 ts=ImGui::CalcTextSize(label);
-        ImVec2 p(kSideMargin+(kBaseWidth-ts.x)*.5f,18);
-        dl->AddRectFilled({p.x-16,p.y-8},{p.x+ts.x+16,p.y+ts.y+8},IM_COL32(18,21,29,220),16);
-        dl->AddText(p,IM_COL32_WHITE,label);
-    }
+    const float fy = kTopMargin + kBaseHeight - 46;
+    dl->AddLine({kSideMargin + 20, fy}, {kSideMargin + kBaseWidth - 20, fy}, C_LINE, 1.0f);
+    dl->AddCircleFilled({kSideMargin + 28, fy + 18}, 3.4f, IM_COL32(70, 220, 120, 255));
+    dl->AddText({kSideMargin + 40, fy + 6}, C_TXT_DIM, "STREAM PROOF");
+    dl->AddText({kSideMargin + 226, fy + 6}, C_TXT_DIM, "HWID  4A7F-9C21");
+    char fps[32];
+    std::snprintf(fps, sizeof(fps), "%d FPS", (int)ImGui::GetIO().Framerate);
+    ImVec2 fs = ImGui::CalcTextSize(fps);
+    dl->AddText({kSideMargin + kBaseWidth - 20 - fs.x, fy + 6}, C_RED, fps);
 
     ImGui::End();
 
-    float sc=layer_scale;
-    float glass_y=surface_screen_y+kTopMargin*sc;
-    float glass_h_px=(collapsed?kTitleHeight:kBaseHeight)*sc;
-    float glass_x=surface_screen_x+kSideMargin*sc;
-    My_Vector2 glass_pos(glass_x,glass_y);
-    My_Vector2 glass_size(kBaseWidth*sc,glass_h_px);
-    Touch::SetTouchObstacle(&glass_pos,&glass_size,1);
-    My_Vector2 circle_center[2]={{glass_x-2*sc,glass_y+glass_h_px+2*sc},
-        {glass_x+(kBaseWidth+2)*sc,glass_y+glass_h_px+2*sc}};
-    float circle_radius[2]={30*sc,30*sc};
-    Touch::SetTouchCircles(circle_center,circle_radius,collapsed?0:2);
+    const float sc = layer_scale;
+    My_Vector2 gp(surface_screen_x + kSideMargin * sc, surface_screen_y + kTopMargin * sc);
+    My_Vector2 gs(kBaseWidth * sc, kBaseHeight * sc);
+    Touch::SetTouchObstacle(&gp, &gs, 1);
+    Touch::SetTouchCircles(nullptr, nullptr, 0);
 }
