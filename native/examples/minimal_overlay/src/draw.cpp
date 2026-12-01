@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -429,7 +430,7 @@ void Layout_tick_UI(bool *running) {
     const auto now = Clock::now();
     if (last_fg == Clock::time_point{} || now - last_fg > std::chrono::milliseconds(1500)) {
         last_fg = now;
-        bool fg = GameFocused();
+        bool fg = GameFocused() || std::getenv("TYC_ALWAYS");
         if (fg != g_visible) {
             g_visible = fg;
             if (fg) CenterWindow();
