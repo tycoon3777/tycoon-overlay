@@ -24,19 +24,24 @@ constexpr float kBaseWidth = 900.0f;
 constexpr float kSideMargin = 32.0f;
 constexpr float kProducerWidth = kSideMargin + kBaseWidth + kSideMargin;
 constexpr float kBaseHeight = 700.0f;
-constexpr float kTitleHeight = 68.0f;
+constexpr float kTitleHeight = 78.0f;
 constexpr float kTopMargin = 64.0f;
 constexpr float kBottomMargin = 32.0f;
 constexpr float kProducerHeight = kTopMargin + kBaseHeight + kBottomMargin;
 constexpr float kMinScale = 0.56f;
+constexpr float kRailW = 78.0f;
+constexpr float kRowH = 56.0f;
 
 const ImU32 C_ORANGE   = IM_COL32(255, 138, 30, 255);
 const ImU32 C_ORANGE_D = IM_COL32(255, 138, 30, 70);
-const ImU32 C_GLASS    = IM_COL32(12, 13, 18, 242);
-const ImU32 C_PANEL    = IM_COL32(22, 24, 31, 255);
-const ImU32 C_RAIL     = IM_COL32(17, 18, 24, 255);
-const ImU32 C_TXT_DIM  = IM_COL32(140, 146, 160, 255);
-const ImU32 C_OFF      = IM_COL32(48, 52, 62, 255);
+const ImU32 C_GLASS    = IM_COL32(12, 13, 18, 244);
+const ImU32 C_PANEL    = IM_COL32(20, 22, 28, 255);
+const ImU32 C_CARD     = IM_COL32(25, 27, 34, 255);
+const ImU32 C_CARD_H   = IM_COL32(32, 35, 44, 255);
+const ImU32 C_RAIL     = IM_COL32(15, 16, 21, 255);
+const ImU32 C_TXT      = IM_COL32(240, 242, 248, 255);
+const ImU32 C_TXT_DIM  = IM_COL32(138, 144, 158, 255);
+const ImU32 C_OFF      = IM_COL32(46, 50, 60, 255);
 const ImU32 C_ON       = IM_COL32(255, 138, 30, 255);
 
 Clock::time_point last_display_query{};
@@ -75,11 +80,18 @@ float sensi_x = 1.0f, sensi_y = 1.0f, smooth = 0.35f, jitter = 0.10f;
 float joy_speed = 1.0f;
 bool auto_fire = false, fps144 = true;
 int menu_btn = 1;
-const char *kMenuBtn[] = {"VOL UP", "VOL DOWN", "BAR TAP", "WEB ONLY"};
+const char *kMenuBtn[] = {"VOL UP", "VOL DOWN", "BAR TAP", "WEB"};
 
 struct Bfly { float x, y, sp, ph, sz; };
 constexpr int kBf = 12;
 Bfly g_bf[kBf];
+
+int ActiveCount() {
+    int n = 0;
+    for (auto &f : fVisual) n += f.on;
+    for (auto &f : fAimbot) n += f.on;
+    return n;
+}
 
 int LogicalLayerHeight() {
     return (int)std::lround(kTopMargin +
@@ -93,35 +105,41 @@ void ApplyLayerGeometry() {
         window, (int)kProducerWidth, crop_h, layer_scale);
 }
 
-bool Toggle(const char *id, bool *v, float w = 78.0f) {
-    const float h = 40.0f;
-    ImVec2 p = ImGui::GetCursorScreenPos();
-    ImGui::InvisibleButton(id, {w, h});
-    bool changed = ImGui::IsItemClicked();
-    if (changed) *v = !*v;
-    ImDrawList *dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(p, {p.x + w, p.y + h}, *v ? C_ON : C_OFF, h * .5f);
-    float kx = *v ? p.x + w - h * .5f - 3 : p.x + h * .5f + 3;
-    dl->AddCircleFilled({kx, p.y + h * .5f}, h * .5f - 5, IM_COL32(255, 255, 255, 255));
-    ImGui::SetCursorScreenPos({p.x, p.y + h + 12});
-    return changed;
+void Pill(ImDrawList *dl, ImVec2 p, float w, bool on) {
+    const float h = 28.0f;
+    dl->AddRectFilled(p, {p.x + w, p.y + h}, on ? C_ON : C_OFF, h * .5f);
+    float kx = on ? p.x + w - h * .5f - 4 : p.x + h * .5f + 4;
+    dl->AddCircleFilled({kx, p.y + h * .5f}, h * .5f - 6, IM_COL32(255, 255, 255, 255));
 }
 
 void FeatureRow(const char *label, bool *v) {
     ImVec2 p = ImGui::GetCursorScreenPos();
-    ImGui::SetCursorScreenPos({p.x, p.y + 8});
-    ImGui::TextUnformatted(label);
-    ImGui::SameLine(kBaseWidth - 48 - 78 - 12);
-    Toggle(label, v);
+    const float w = kBaseWidth - 48;
+    ImGui::InvisibleButton(label, {w, kRowH});
+    if (ImGui::IsItemClicked()) *v = !*v;
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    bool hov = ImGui::IsItemHovered();
+    dl->AddRectFilled(p, {p.x + w, p.y + kRowH - 6}, hov ? C_CARD_H : C_CARD, 10.0f);
+    dl->AddRectFilled({p.x, p.y + 12}, {p.x + 3, p.y + kRowH - 18},
+        *v ? C_ORANGE : IM_COL32(58, 62, 72, 255), 2.0f);
+    dl->AddText({p.x + 18, p.y + 14}, *v ? C_TXT : C_TXT_DIM, label);
+    Pill(dl, {p.x + w - 96, p.y + 12}, 56, *v);
+    ImGui::SetCursorScreenPos({p.x, p.y + kRowH + 6});
 }
 
 void SliderRow(const char *label, float *v, float lo, float hi) {
-    ImGui::Text("%s", label);
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine(kBaseWidth - 48 - 74);
+    char buf[24];
+    std::snprintf(buf, sizeof(buf), "%.2f", *v);
+    ImGui::PushStyleColor(ImGuiCol_Text, C_ORANGE);
+    ImGui::TextUnformatted(buf);
+    ImGui::PopStyleColor();
     ImGui::SetNextItemWidth(kBaseWidth - 48);
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, C_PANEL);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, C_CARD);
     ImGui::PushStyleColor(ImGuiCol_SliderGrab, C_ORANGE);
     ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, C_ORANGE);
-    ImGui::SliderFloat((std::string("##") + label).c_str(), v, lo, hi, "%.2f");
+    ImGui::SliderFloat((std::string("##") + label).c_str(), v, lo, hi, "");
     ImGui::PopStyleColor(3);
     ImGui::Spacing();
 }
@@ -153,18 +171,19 @@ void DrawScanline(ImDrawList *dl, ImVec2 a, ImVec2 b) {
 
 void DrawTabRail(ImDrawList *dl, ImVec2 min, ImVec2 max) {
     dl->AddRectFilled(min, max, C_RAIL, 14.0f);
-    const float rh = 84.0f;
+    dl->AddRect(min, max, IM_COL32(255, 138, 30, 30), 14.0f, 0, 1.0f);
+    const float rh = 96.0f;
     for (int i = 0; i < 5; ++i) {
-        ImVec2 p(min.x + 6, min.y + 10 + i * rh);
+        ImVec2 p(min.x + 8, min.y + 12 + i * rh);
         ImGui::SetCursorScreenPos(p);
-        ImGui::InvisibleButton((std::string("##tab") + std::to_string(i)).c_str(), {60, rh - 10});
+        ImGui::InvisibleButton((std::string("##tab") + std::to_string(i)).c_str(), {62, rh - 14});
         bool sel = (g_tab == i);
-        ImVec2 q(p.x + 60, p.y + rh - 10);
+        ImVec2 q(p.x + 62, p.y + rh - 14);
         if (sel) {
-            dl->AddRectFilled(p, q, IM_COL32(255, 138, 30, 40), 10.0f);
-            dl->AddRectFilled({p.x, p.y + 8}, {p.x + 3, q.y - 8}, C_ORANGE, 2.0f);
+            dl->AddRectFilled(p, q, IM_COL32(255, 138, 30, 38), 12.0f);
+            dl->AddRect(p, q, IM_COL32(255, 138, 30, 120), 12.0f, 0, 1.2f);
         }
-        ImVec2 c((p.x + q.x) * .5f, (p.y + q.y) * .5f);
+        ImVec2 c((p.x + q.x) * .5f, p.y + 30.0f);
         ImU32 ic = sel ? C_ORANGE : C_TXT_DIM;
         switch (i) {
             case 0: dl->AddRect({c.x-11,c.y-9},{c.x+11,c.y+9},ic,2,0,2);
@@ -180,19 +199,32 @@ void DrawTabRail(ImDrawList *dl, ImVec2 min, ImVec2 max) {
                     dl->AddLine({c.x,c.y-6},{c.x,c.y+3},ic,2);
                     dl->AddCircleFilled({c.x,c.y+7},1.6f,ic); break;
         }
+        ImVec2 ts = ImGui::CalcTextSize(kTabNames[i]);
+        ImU32 lc = sel ? C_TXT : C_TXT_DIM;
+        dl->AddText({c.x - ts.x * .5f, c.y + 18}, lc, kTabNames[i]);
         if (ImGui::IsItemClicked()) g_tab = i;
     }
+}
+
+void SectionTitle(ImDrawList *dl, ImVec2 p, const char *t) {
+    dl->AddRectFilled({p.x, p.y + 4}, {p.x + 3, p.y + 20}, C_ORANGE, 2.0f);
+    dl->AddText({p.x + 12, p.y}, C_TXT_DIM, t);
 }
 
 void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
     dl->AddRectFilled(min, max, C_PANEL, 14.0f);
     dl->AddRect(min, max, IM_COL32(255, 138, 30, 45), 14.0f, 0, 1.0f);
-    ImGui::SetCursorScreenPos({min.x + 24, min.y + 18});
-    ImGui::BeginChild("##tabbody", {max.x - min.x - 48, max.y - min.y - 36},
+    ImGui::SetCursorScreenPos({min.x + 24, min.y + 16});
+    ImGui::BeginChild("##tabbody", {max.x - min.x - 48, max.y - min.y - 32},
                       false, ImGuiWindowFlags_NoBackground);
-    ImGui::PushStyleColor(ImGuiCol_Text, C_TXT_DIM);
-    ImGui::Text("%s", kTabNames[g_tab]);
+    ImGui::PushStyleColor(ImGuiCol_Text, C_TXT);
+    ImGui::TextUnformatted(kTabNames[g_tab]);
     ImGui::PopStyleColor();
+    ImGui::SameLine(ImGui::GetContentRegionAvail().x - 4);
+    ImGui::PushStyleColor(ImGuiCol_Text, C_ORANGE);
+    ImGui::Text("%d ON", ActiveCount());
+    ImGui::PopStyleColor();
+    ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
 
@@ -201,12 +233,14 @@ void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
         case 1:
             for (auto &f : fAimbot) FeatureRow(f.name, &f.on);
             ImGui::Spacing();
-            ImGui::TextUnformatted("Target Bone");
+            SectionTitle(ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), "TARGET BONE");
+            ImGui::Dummy({0, 26});
             for (int i = 0; i < 4; ++i) {
                 if (i) ImGui::SameLine();
-                ImGui::PushStyleColor(ImGuiCol_Button, target_bone == i ? C_ORANGE : C_OFF);
-                if (ImGui::Button(kBones[i], {120, 38})) target_bone = i;
-                ImGui::PopStyleColor();
+                ImGui::PushStyleColor(ImGuiCol_Button, target_bone == i ? C_ORANGE : C_CARD);
+                ImGui::PushStyleColor(ImGuiCol_Text, target_bone == i ? IM_COL32(20,14,6,255) : C_TXT_DIM);
+                if (ImGui::Button(kBones[i], {118, 40})) target_bone = i;
+                ImGui::PopStyleColor(2);
             }
             ImGui::Spacing();
             SliderRow("FOV Radius", &fov_val, 40, 600);
@@ -222,23 +256,29 @@ void DrawTabContent(ImDrawList *dl, ImVec2 min, ImVec2 max) {
             SliderRow("Joystick Speed", &joy_speed, 0.5f, 4.0f);
             FeatureRow("Auto Fire", &auto_fire);
             FeatureRow("Unlock 144 FPS", &fps144);
-            if (ImGui::Button("Reset Guest", {kBaseWidth - 48, 42})) {}
+            ImGui::PushStyleColor(ImGuiCol_Button, C_CARD);
+            if (ImGui::Button("RESET GUEST", {kBaseWidth - 48, 44})) {}
+            ImGui::PopStyleColor();
             break;
         default:
-            ImGui::TextColored({1, .54f, .12f, 1}, "TycoOn Streamer");
+            ImGui::PushStyleColor(ImGuiCol_Text, C_ORANGE);
+            ImGui::TextUnformatted("TycoOn Streamer  v1.0");
+            ImGui::PopStyleColor();
             ImGui::TextUnformatted("Seller: @tycoon3777");
             ImGui::TextUnformatted("Key: TYC-XXXX-XXXX-XXXX");
             ImGui::TextUnformatted("Expiry: LIFETIME");
             ImGui::Spacing();
-            ImGui::TextUnformatted("Menu Button");
+            SectionTitle(ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), "MENU BUTTON");
+            ImGui::Dummy({0, 26});
             for (int i = 0; i < 4; ++i) {
                 if (i) ImGui::SameLine();
-                ImGui::PushStyleColor(ImGuiCol_Button, menu_btn == i ? C_ORANGE : C_OFF);
-                if (ImGui::Button(kMenuBtn[i], {105, 38})) menu_btn = i;
-                ImGui::PopStyleColor();
+                ImGui::PushStyleColor(ImGuiCol_Button, menu_btn == i ? C_ORANGE : C_CARD);
+                ImGui::PushStyleColor(ImGuiCol_Text, menu_btn == i ? IM_COL32(20,14,6,255) : C_TXT_DIM);
+                if (ImGui::Button(kMenuBtn[i], {118, 40})) menu_btn = i;
+                ImGui::PopStyleColor(2);
             }
             ImGui::Spacing();
-            ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(120, 24, 24, 255));
+            ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(132, 26, 26, 255));
             if (ImGui::Button("EXIT MENU", {kBaseWidth - 48, 46})) {
                 FILE *f = fopen("/data/local/tmp/tyc_hidden", "w");
                 if (f) fclose(f);
@@ -318,10 +358,13 @@ void Layout_tick_UI(bool *running) {
     const ImVec2 glass_min(kSideMargin, kTopMargin);
     const ImVec2 glass_max(kSideMargin + kBaseWidth, kTopMargin + glass_h);
 
-    dl->AddRectFilled(glass_min, glass_max, C_GLASS, 18.0f);
-    dl->AddRect(glass_min, glass_max, C_ORANGE_D, 18.0f, 0, 1.5f);
+    dl->AddRectFilled(glass_min, glass_max, C_GLASS, 20.0f);
+    dl->AddRect(glass_min, glass_max, C_ORANGE_D, 20.0f, 0, 1.6f);
+    dl->AddRectFilledMultiColor(glass_min, {kSideMargin + kBaseWidth, kTopMargin + kTitleHeight},
+        IM_COL32(46, 26, 10, 255), IM_COL32(30, 19, 10, 255),
+        IM_COL32(20, 15, 10, 255), IM_COL32(22, 16, 10, 255));
     dl->AddRectFilled(glass_min, {kSideMargin + kBaseWidth, kTopMargin + kTitleHeight},
-        IM_COL32(26, 18, 12, 255), 18.0f,
+        IM_COL32(255, 138, 30, 14), 20.0f,
         collapsed ? ImDrawFlags_RoundCornersAll : ImDrawFlags_RoundCornersTop);
     dl->AddRectFilled({kSideMargin + 16, kTopMargin + kTitleHeight - 2},
         {kSideMargin + kBaseWidth - 16, kTopMargin + kTitleHeight - 1}, C_ORANGE_D);
@@ -331,11 +374,21 @@ void Layout_tick_UI(bool *running) {
     DrawScanline(dl, {glass_min.x + 4, glass_min.y + kTitleHeight},
                  {glass_max.x - 4, glass_max.y - 4});
 
-    dl->AddText({kSideMargin + 26, kTopMargin + 18}, C_ORANGE, "TycoOn");
-    dl->AddText({kSideMargin + 124, kTopMargin + 20}, C_TXT_DIM, "STREAMER");
+    dl->AddRectFilled({kSideMargin + 26, kTopMargin + 22}, {kSideMargin + 30, kTopMargin + 54},
+        C_ORANGE, 2.0f);
+    dl->AddText({kSideMargin + 40, kTopMargin + 16}, C_TXT, "TycoOn");
+    dl->AddText({kSideMargin + 40, kTopMargin + 46}, IM_COL32(255, 168, 92, 255), "S T R E A M E R");
+
+    if (collapsed) {
+        char cnt[48];
+        std::snprintf(cnt, sizeof(cnt), "%d active", ActiveCount());
+        dl->AddText({kSideMargin + 250, kTopMargin + 28}, C_TXT_DIM, cnt);
+        dl->AddRectFilled({kSideMargin + 360, kTopMargin + 30}, {kSideMargin + 366, kTopMargin + 46},
+            C_ORANGE, 2.0f);
+    }
 
     ImGui::SetCursorPos({kSideMargin + 8, kTopMargin + 8});
-    ImGui::InvisibleButton("##drag", {kBaseWidth - 190, 52});
+    ImGui::InvisibleButton("##drag", {kBaseWidth - 210, 60});
     if (ImGui::IsItemActivated()) {
         dragging = true;
         drag_touch_start = {touch_x, touch_y};
@@ -352,29 +405,41 @@ void Layout_tick_UI(bool *running) {
     }
     if (dragging && !touch_down) dragging = false;
 
-    ImGui::SetCursorPos({kSideMargin+kBaseWidth-152,kTopMargin+10});
+    ImGui::SetCursorPos({kSideMargin+kBaseWidth-150,kTopMargin+15});
     ImGui::InvisibleButton("##collapse",{58,48});
     ImVec2 cmin=ImGui::GetItemRectMin(),cmax=ImGui::GetItemRectMax();
-    dl->AddRectFilled(cmin,cmax,IM_COL32(46,32,20,255),10);
+    dl->AddRectFilled(cmin,cmax,IM_COL32(52,36,22,255),11);
     ImVec2 cc((cmin.x+cmax.x)*.5f,(cmin.y+cmax.y)*.5f);
     if(collapsed) dl->AddTriangleFilled({cc.x-10,cc.y-6},{cc.x+10,cc.y-6},{cc.x,cc.y+7},C_ORANGE);
     else dl->AddTriangleFilled({cc.x,cc.y-7},{cc.x-10,cc.y+6},{cc.x+10,cc.y+6},C_ORANGE);
     if(ImGui::IsItemClicked()) { collapsed=!collapsed; ApplyLayerGeometry(); }
 
-    ImGui::SetCursorPos({kSideMargin+kBaseWidth-88,kTopMargin+10});
+    ImGui::SetCursorPos({kSideMargin+kBaseWidth-86,kTopMargin+15});
     ImGui::InvisibleButton("##close",{58,48});
     ImVec2 xmin=ImGui::GetItemRectMin(),xmax=ImGui::GetItemRectMax();
-    dl->AddRectFilled(xmin,xmax,IM_COL32(46,32,20,255),10);
+    dl->AddRectFilled(xmin,xmax,IM_COL32(52,36,22,255),11);
     ImVec2 xc((xmin.x+xmax.x)*.5f,(xmin.y+xmax.y)*.5f);
     dl->AddLine({xc.x-8,xc.y-8},{xc.x+8,xc.y+8},C_ORANGE,3);
     dl->AddLine({xc.x+8,xc.y-8},{xc.x-8,xc.y+8},C_ORANGE,3);
     if(ImGui::IsItemClicked()) { collapsed=true; ApplyLayerGeometry(); }
 
     if(!collapsed) {
-        DrawTabRail(dl, {kSideMargin + 16, kTopMargin + 92},
-                        {kSideMargin + 92, kTopMargin + kBaseHeight - 16});
-        DrawTabContent(dl, {kSideMargin + 104, kTopMargin + 92},
-                           {kSideMargin + kBaseWidth - 16, kTopMargin + kBaseHeight - 16});
+        DrawTabRail(dl, {kSideMargin + 16, kTopMargin + 94},
+                        {kSideMargin + 16 + kRailW, kTopMargin + kBaseHeight - 62});
+        DrawTabContent(dl, {kSideMargin + 104, kTopMargin + 94},
+                           {kSideMargin + kBaseWidth - 16, kTopMargin + kBaseHeight - 62});
+
+        // footer status strip
+        const float fy = kTopMargin + kBaseHeight - 50;
+        dl->AddRectFilled({kSideMargin + 16, fy}, {kSideMargin + kBaseWidth - 16, fy + 34},
+            IM_COL32(16, 17, 22, 255), 10.0f);
+        dl->AddCircleFilled({kSideMargin + 32, fy + 17}, 4.0f, IM_COL32(70, 220, 120, 255));
+        dl->AddText({kSideMargin + 44, fy + 5}, C_TXT_DIM, "STREAM PROOF");
+        dl->AddText({kSideMargin + 240, fy + 5}, C_TXT_DIM, "HWID  4A7F-9C21");
+        char fps[32];
+        std::snprintf(fps, sizeof(fps), "%d FPS", (int)ImGui::GetIO().Framerate);
+        ImVec2 fs = ImGui::CalcTextSize(fps);
+        dl->AddText({kSideMargin + kBaseWidth - 32 - fs.x, fy + 5}, C_ORANGE, fps);
 
         constexpr float hit=60;
         const float corner_y=kTopMargin+kBaseHeight+2;
