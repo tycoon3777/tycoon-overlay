@@ -1,7 +1,7 @@
 name: apk
 on: [push, workflow_dispatch]
 jobs:
-  build:
+  apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -12,3 +12,25 @@ jobs:
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with: {name: apk, path: app/build/outputs/apk/debug/*.apk}
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ndk
+        run: |
+          curl -sLo ndk.zip https://dl.google.com/android/repository/android-ndk-r26d-linux.zip
+          unzip -q ndk.zip
+          echo "ANDROID_NDK_HOME=$PWD/android-ndk-r26d" >> $GITHUB_ENV
+      - name: template
+        run: |
+          git clone --depth 1 https://github.com/YiJieqwq/Android-Native-Overlay tpl || true
+          ls tpl || true
+      - name: build
+        run: |
+          cd tpl || exit 1
+          cmake -B build -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 || true
+          cmake --build build -j4 || true
+          find . -type f -perm -u+x | head -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: native, path: tpl/build/**}
