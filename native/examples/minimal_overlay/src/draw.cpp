@@ -100,18 +100,27 @@ int LogicalLayerHeight() {
 }
 void CenterWindow() {
     surface_screen_x = (abs_ScreenX - native_window_screen_x) * .5f;
-    surface_screen_y = collapsed ? abs_ScreenY - native_window_screen_y - 40.0f
+    surface_screen_y = collapsed ? abs_ScreenY - native_window_screen_y - 130.0f
                                  : (abs_ScreenY - native_window_screen_y) * .5f;
     android::ANativeWindowCreator::SetPosition(window, surface_screen_x, surface_screen_y);
 }
 bool GameFocused() {
-    FILE *p = popen("dumpsys window 2>/dev/null | grep -m1 mCurrentFocus", "r");
-    if (!p) return true;
-    char buf[400];
-    buf[0] = 0;
-    if (!fgets(buf, sizeof(buf), p)) buf[0] = 0;
-    pclose(p);
-    return std::strstr(buf, "freefiremax") || std::strstr(buf, "freefireth");
+    const char *cmds[] = {
+        "dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -3",
+        "dumpsys activity activities 2>/dev/null | grep -m1 ResumedActivity",
+    };
+    for (const char *c : cmds) {
+        FILE *p = popen(c, "r");
+        if (!p) continue;
+        char buf[600];
+        while (fgets(buf, sizeof(buf), p))
+            if (std::strstr(buf, "freefiremax") || std::strstr(buf, "freefireth")) {
+                pclose(p);
+                return true;
+            }
+        pclose(p);
+    }
+    return false;
 }
 void ApplyLayerGeometry() {
     const int crop_h = LogicalLayerHeight();
@@ -447,21 +456,20 @@ void Layout_tick_UI(bool *running) {
 
     if (collapsed) {
         const float bx = kSideMargin + (kBaseWidth - kBarW) * .5f;
-        ImGui::SetCursorPos({bx - 44, kTopMargin - 24});
-        ImGui::InvisibleButton("##bar", {kBarW + 88, kBarH + 46});
+        ImGui::SetCursorPos({0, 0});
+        ImGui::InvisibleButton("##bar", {kProducerWidth, (float)LogicalLayerHeight()});
         if (ImGui::IsItemClicked()) {
             collapsed = false;
             ApplyLayerGeometry();
             CenterWindow();
         }
+        dl->AddRectFilled({bx - 2, kTopMargin - 2}, {bx + kBarW + 2, kTopMargin + kBarH + 2},
+                          IM_COL32(255, 255, 255, 40), kBarH);
         dl->AddRectFilled({bx, kTopMargin}, {bx + kBarW, kTopMargin + kBarH},
-                          IM_COL32(255, 255, 255, 210), kBarH * .5f);
-        dl->AddRect({bx, kTopMargin}, {bx + kBarW, kTopMargin + kBarH},
-                    IM_COL32(255, 255, 255, 90), kBarH * .5f, 0, 1.0f);
+                          IM_COL32(255, 255, 255, 235), kBarH * .5f);
         ImGui::End();
-        My_Vector2 bp(surface_screen_x + (kSideMargin - 44) * layer_scale,
-                      surface_screen_y + (kTopMargin - 24) * layer_scale);
-        My_Vector2 bs((kBarW + 88) * layer_scale, (kBarH + 46) * layer_scale);
+        My_Vector2 bp(surface_screen_x, surface_screen_y);
+        My_Vector2 bs(kProducerWidth * layer_scale, LogicalLayerHeight() * layer_scale);
         Touch::SetTouchObstacle(&bp, &bs, 1);
         Touch::SetTouchCircles(nullptr, nullptr, 0);
         return;
